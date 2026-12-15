@@ -7,3 +7,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "MaroNotes"
 include(":app")
+include(":core:model")
+include(":core:data")
