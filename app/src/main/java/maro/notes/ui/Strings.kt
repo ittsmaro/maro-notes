@@ -1,0 +1,89 @@
+package maro.notes.ui
+
+import androidx.compose.runtime.compositionLocalOf
+import maro.notes.data.ParagraphStyle
+
+enum class Lang { EN, AR }
+
+class Strings(val lang: Lang) {
+    private val ar: Boolean get() = lang == Lang.AR
+
+    val folders: String get() = if (ar) "المجلدات" else "Folders"
+    val notes: String get() = if (ar) "النوتات" else "Notes"
+    val search: String get() = if (ar) "بحث" else "Search"
+    val newFolder: String get() = if (ar) "مجلد جديد" else "New Folder"
+    val newNote: String get() = if (ar) "نوتة جديدة" else "New Note"
+    val folderName: String get() = if (ar) "اسم المجلد" else "Folder Name"
+    val cancel: String get() = if (ar) "إلغاء" else "Cancel"
+    val save: String get() = if (ar) "حفظ" else "Save"
+    val done: String get() = if (ar) "تم" else "Done"
+    val delete: String get() = if (ar) "حذف" else "Delete"
+    val rename: String get() = if (ar) "إعادة تسمية" else "Rename"
+    val move: String get() = if (ar) "نقل" else "Move"
+    val pin: String get() = if (ar) "تثبيت" else "Pin"
+    val unpin: String get() = if (ar) "إلغاء التثبيت" else "Unpin"
+    val pinned: String get() = if (ar) "مثبتة" else "Pinned"
+    val settings: String get() = if (ar) "الإعدادات" else "Settings"
+    val appearance: String get() = if (ar) "المظهر" else "Appearance"
+    val theme: String get() = if (ar) "الثيم" else "Theme"
+    val system: String get() = if (ar) "النظام" else "System"
+    val light: String get() = if (ar) "فاتح" else "Light"
+    val dark: String get() = if (ar) "غامق" else "Dark"
+    val accentColor: String get() = if (ar) "اللون الأساسي" else "Accent Color"
+    val language: String get() = if (ar) "اللغة" else "Language"
+    val emptyNotes: String get() = if (ar) "لا توجد نوتات" else "No Notes"
+    val emptyNotesHint: String get() = if (ar) "اضغط الزر لإنشاء نوتة جديدة" else "Tap the button to write your first note"
+    val emptyFolders: String get() = if (ar) "لا توجد مجلدات" else "No Folders"
+    val noResults: String get() = if (ar) "لا نتائج" else "No Results"
+    val searchAll: String get() = if (ar) "بحث في كل النوتات" else "Search all notes"
+    val recentlyDeleted: String get() = if (ar) "المحذوفة حديثًا" else "Recently Deleted"
+    val deleted: String get() = if (ar) "تم حذف النوتة" else "Note deleted"
+    val undo: String get() = if (ar) "تراجع" else "Undo"
+    val deletedFolder: String get() = if (ar) "تم حذف المجلد" else "Folder deleted"
+    val noteCount: (Int) -> String = { n ->
+        if (ar) (if (n == 0) "لا نوتات" else if (n == 1) "نوتة واحدة" else "$n نوتة")
+        else if (n == 0) "No notes" else if (n == 1) "1 note" else "$n notes"
+    }
+    val format: String get() = if (ar) "تنسيق" else "Format"
+    val styleTitle: String get() = if (ar) "عنوان" else "Title"
+    val styleHeading: String get() = if (ar) "عنوان فرعي" else "Heading"
+    val styleSubheading: String get() = if (ar) "عنوان أصغر" else "Subheading"
+    val styleBody: String get() = if (ar) "نص" else "Body"
+    val styleMono: String get() = if (ar) "مونو" else "Monostyled"
+    val styleBullet: String get() = if (ar) "نقاط" else "Bulleted List"
+    val styleDash: String get() = if (ar) "شرطات" else "Dashed List"
+    val styleNumbered: String get() = if (ar) "مرقّم" else "Numbered List"
+    val styleQuote: String get() = if (ar) "اقتباس" else "Block Quote"
+    val styleChecklist: String get() = if (ar) "قائمة مهام" else "Checklist"
+    val styleTable: String get() = if (ar) "جدول" else "Table"
+    val styleImage: String get() = if (ar) "صورة" else "Image"
+    val noteTitleHint: String get() = if (ar) "عنوان" else "Title"
+    val noteBodyHint: String get() = if (ar) "ابدأ الكتابة" else "Start writing"
+    val today: String get() = if (ar) "اليوم" else "Today"
+    val yesterday: String get() = if (ar) "أمس" else "Yesterday"
+    val justNow: String get() = if (ar) "الآن" else "Now"
+    val about: String get() = if (ar) "عن التطبيق" else "About"
+    val version: String get() = if (ar) "الإصدار" else "Version"
+    val aboutText: String get() = if (ar) "نوتات محلية على جهازك. بدون حساب، وبدون مزامنة." else "Notes that stay on your device. No account, no sync."
+    val deleteNote: String get() = if (ar) "حذف النوتة" else "Delete Note"
+    val deleteFolder: String get() = if (ar) "حذف المجلد" else "Delete Folder"
+    val deleteFolderMessage: String = if (ar) "ستنتقل كل النوتات داخل هذا المجلد إلى المحذوفة." else "All notes in this folder will move to Recently Deleted."
+    val deleteForever: String get() = if (ar) "حذف نهائي" else "Delete Forever"
+    val restore: String get() = if (ar) "استعادة" else "Restore"
+    val emptyTrash: String get() = if (ar) "المحذوفة فارغة" else "Nothing deleted"
+    val more: String get() = if (ar) "المزيد" else "More"
+
+    fun styleName(style: ParagraphStyle): String = when (style) {
+        ParagraphStyle.TITLE -> styleTitle
+        ParagraphStyle.HEADING -> styleHeading
+        ParagraphStyle.SUBHEADING -> styleSubheading
+        ParagraphStyle.BODY -> styleBody
+        ParagraphStyle.MONO -> styleMono
+        ParagraphStyle.BULLET -> styleBullet
+        ParagraphStyle.DASH -> styleDash
+        ParagraphStyle.NUMBERED -> styleNumbered
+        ParagraphStyle.QUOTE -> styleQuote
+    }
+}
+
+val LocalStrings = compositionLocalOf { Strings(Lang.EN) }

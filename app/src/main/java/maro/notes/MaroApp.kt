@@ -1,0 +1,288 @@
+package maro.notes
+
+import android.app.Activity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.launch
+import maro.notes.data.Graph
+import maro.notes.data.ThemeMode
+import maro.notes.ui.Lang
+import maro.notes.ui.LocalStrings
+import maro.notes.ui.theme.MaroText
+import maro.notes.ui.Strings
+import maro.notes.ui.screens.EditorScreen
+import maro.notes.ui.screens.FoldersScreen
+import maro.notes.ui.screens.NotesListScreen
+import maro.notes.ui.screens.SettingsScreen
+import maro.notes.ui.screens.TrashScreen
+import maro.notes.ui.theme.LocalMaroColors
+import maro.notes.ui.theme.MaroTheme
+
+sealed interface Route {
+    data object Folders : Route
+    data class NotesList(val folderId: String) : Route
+    data class Editor(val noteId: String) : Route
+    data object Settings : Route
+    data object Trash : Route
+}
+
+private fun depth(route: Route): Int = when (route) {
+    Route.Folders -> 0
+    is Route.NotesList -> 1
+    Route.Settings -> 1
+    Route.Trash -> 1
+    is Route.Editor -> 2
+}
+
+@Composable
+fun MaroApp() {
+    val settings = Graph.settings
+    val repo = Graph.repo
+    val themeMode by settings.themeMode.collectAsState()
+    val accentId by settings.accent.collectAsState()
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    MaroTheme(dark = dark, accentId = accentId) {
+        val colors = LocalMaroColors.current
+        val data by repo.data.collectAsState()
+        val strings = remember { Strings(Lang.EN) }
+        val snackbar = remember { SnackbarHostState() }
+        val scope = rememberCoroutineScope()
+        var stack by remember { mutableStateOf(listOf<Route>(Route.Folders)) }
+        var showNewFolder by remember { mutableStateOf(false) }
+        var renameFolderId by remember { mutableStateOf<String?>(null) }
+        var deleteFolderId by remember { mutableStateOf<String?>(null) }
+        val view = LocalView.current
+
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        }
+
+        fun push(route: Route) { stack = stack + route }
+        fun pop() { if (stack.size > 1) stack = stack.dropLast(1) }
+
+        CompositionLocalProvider(LocalStrings provides strings) {
+            Box(Modifier.fillMaxSize().background(colors.background)) {
+                AnimatedContent(
+                    targetState = stack.last(),
+                    transitionSpec = {
+                        val forward = depth(targetState) >= depth(initialState)
+                        if (forward) {
+                            (slideInHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 1f)) { full -> full } +
+                                fadeIn(animationSpec = tween(160)))
+                                .togetherWith(
+                                    slideOutHorizontally(animationSpec = tween(320)) { full -> -full / 4 } +
+                                        fadeOut(animationSpec = tween(200)),
+                                )
+                        } else {
+                            (slideInHorizontally(animationSpec = tween(320)) { full -> -full / 4 } +
+                                fadeIn(animationSpec = tween(160)))
+                                .togetherWith(
+                                    slideOutHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 1f)) { full -> full } +
+                                        fadeOut(animationSpec = tween(200)),
+                                )
+                        }
+                    },
+                    label = "navigation",
+                ) { route ->
+                    when (route) {
+                        Route.Folders -> FoldersScreen(
+                            folders = data.folders,
+                            countFor = { id -> data.notes.count { it.folderId == id && !it.trashed } },
+                            onOpenFolder = { push(Route.NotesList(it)) },
+                            onNewFolder = { showNewFolder = true },
+                            onNewNote = {
+                                val folder = data.folders.firstOrNull() ?: repo.createFolder("Notes")
+                                val note = repo.createNote(folder.id)
+                                push(Route.Editor(note.id))
+                            },
+                            onSearch = { },
+                            onSettings = { push(Route.Settings) },
+                            onRecentlyDeleted = { push(Route.Trash) },
+                        )
+                        is Route.NotesList -> {
+                            val folder = data.folders.firstOrNull { it.id == route.folderId }
+                            NotesListScreen(
+                                title = folder?.name ?: strings.notes,
+                                notes = data.notes.filter { it.folderId == route.folderId && !it.trashed }
+                                    .sortedWith(compareByDescending<maro.notes.data.Note> { it.pinned }.thenByDescending { it.updatedAt }),
+                                onOpenNote = { push(Route.Editor(it)) },
+                                onNewNote = {
+                                    val note = repo.createNote(route.folderId)
+                                    push(Route.Editor(note.id))
+                                },
+                                onBack = { pop() },
+                                onSearch = { },
+                                onRename = { renameFolderId = route.folderId },
+                                onDeleteFolder = { deleteFolderId = route.folderId },
+                                onDeleteNote = { note ->
+                                    repo.trashNote(note.id)
+                                    scope.launch {
+                                        val result = snackbar.showSnackbar(
+                                            message = strings.deleted,
+                                            actionLabel = strings.undo,
+                                            duration = androidx.compose.material3.SnackbarDuration.Short,
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) repo.restoreNote(note.id)
+                                    }
+                                },
+                                onTogglePin = { note -> repo.setPinned(note.id, !note.pinned) },
+                            )
+                        }
+                        is Route.Editor -> {
+                            val note = data.notes.firstOrNull { it.id == route.noteId }
+                            val folderName = note?.let { n -> data.folders.firstOrNull { it.id == n.folderId }?.name } ?: strings.notes
+                            EditorScreen(
+                                noteId = route.noteId,
+                                backLabel = folderName,
+                                onBack = { pop() },
+                            )
+                        }
+                        Route.Settings -> SettingsScreen(
+                            themeMode = themeMode,
+                            accentId = accentId,
+                            onThemeMode = { settings.setTheme(it) },
+                            onAccent = { settings.setAccent(it) },
+                            onBack = { pop() },
+                            versionName = BuildConfig.VERSION_NAME,
+                        )
+                        Route.Trash -> TrashScreen(
+                            notes = data.notes.filter { it.trashed }.sortedByDescending { it.deletedAt ?: it.updatedAt },
+                            onRestore = { repo.restoreNote(it.id) },
+                            onDeleteForever = { repo.deleteForever(it.id) },
+                            onBack = { pop() },
+                        )
+                    }
+                }
+                SnackbarHost(
+                    hostState = snackbar,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp),
+                )
+            }
+        }
+
+        if (showNewFolder) {
+            TextInputDialog(
+                title = strings.newFolder,
+                label = strings.folderName,
+                confirm = strings.save,
+                onDismiss = { showNewFolder = false },
+                onConfirm = { name ->
+                    showNewFolder = false
+                    repo.createFolder(name)
+                },
+            )
+        }
+        val renameId = renameFolderId
+        if (renameId != null) {
+            val current = data.folders.firstOrNull { it.id == renameId }
+            TextInputDialog(
+                title = strings.rename,
+                label = strings.folderName,
+                initial = current?.name ?: "",
+                confirm = strings.save,
+                onDismiss = { renameFolderId = null },
+                onConfirm = { name ->
+                    renameFolderId = null
+                    repo.renameFolder(renameId, name)
+                },
+            )
+        }
+        val deleteId = deleteFolderId
+        if (deleteId != null) {
+            AlertDialog(
+                onDismissRequest = { deleteFolderId = null },
+                containerColor = colors.card,
+                shape = RoundedCornerShape(14.dp),
+                title = { Text(strings.deleteFolder, style = MaroText.rowTitle, color = colors.label) },
+                text = { Text(strings.deleteFolderMessage, style = MaroText.rowSubtitle, color = colors.secondaryLabel) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        repo.deleteFolder(deleteId)
+                        deleteFolderId = null
+                        pop()
+                    }) { Text(strings.delete, color = colors.destructive) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deleteFolderId = null }) { Text(strings.cancel, color = colors.accent) }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TextInputDialog(
+    title: String,
+    label: String,
+    confirm: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+    initial: String = "",
+) {
+    val colors = LocalMaroColors.current
+    var value by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.card,
+        shape = RoundedCornerShape(14.dp),
+        title = { Text(title, style = MaroText.rowTitle, color = colors.label) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                singleLine = true,
+                label = { Text(label) },
+                shape = RoundedCornerShape(10.dp),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(value.trim()) }) { Text(confirm, color = colors.accent) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(LocalStrings.current.cancel, color = colors.accent) }
+        },
+    )
+}

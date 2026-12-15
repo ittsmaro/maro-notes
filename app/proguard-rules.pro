@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class maro.notes.**$$serializer { *; }
+-keepclassmembers class maro.notes.** { *** Companion; }
+-keepclasseswithmembers class maro.notes.** { kotlinx.serialization.KSerializer serializer(...); }

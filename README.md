@@ -1,26 +1,42 @@
 # Maro Notes
 
-A notes app for Android, in the spirit of Apple Notes. Package `maro.notes`.
+A notes app for Android built with Kotlin and Jetpack Compose, designed to feel like Apple Notes:
+grouped inset lists, large titles, hairline separators, spring animations and a yellow accent.
 
-Kotlin with Jetpack Compose, Android only. Everything stays on the device: no account, no sync, no
-server. English first, with Arabic (Fusha) as an option and full right-to-left support.
+Everything is stored on the device. No account, no sync, no server.
 
 ## Status
 
-Under construction. The first build is not out yet; this repository holds the project page until
-the first APK lands in a release.
+| Stage | Scope | State |
+| --- | --- | --- |
+| 1 | Project, folders, notes list, create/edit, local storage, light/dark themes, app icon | done |
+| 2 | Block editor: title, text, checklist, image, animation polish | next |
+| 3 | Instant search, pinning, tags, smart folders | planned |
+| 4 | Tables and attachments | planned |
+| 5 | Biometric note lock | planned |
+| 6 | Home screen widget, share sheet target | planned |
+| 7 | Arabic UI and full RTL | planned |
 
-## Where the downloads will be
+## Build
 
-Every stage ships as a signed APK attached to a release on this repository. The page at
-`https://ittsmaro.github.io/maro-notes/` reads the newest release on its own, so it always points at
-the latest build without being edited.
+Requirements: JDK 17, Android SDK 35, Gradle 8.9.
 
-## Build (once the source is here)
+```bash
+gradle :app:assembleRelease
+```
 
-- JDK 17
-- Android SDK with platform 34 and build-tools 34.0.0
-- Gradle 8.7, or the wrapper (`./gradlew`)
-- `./gradlew :app:assembleDebug` for a debug build
+The release build is signed with a local keystore. Set `MARO_KEYSTORE`, `MARO_STORE_PASS`,
+`MARO_KEY_ALIAS` and `MARO_KEY_PASS` to sign with your own key.
 
-The release keystore is not in this repository and never will be.
+## Architecture
+
+- `data/` — `Note`, `Block`, `Folder` models (kotlinx.serialization), `NotesRepository`
+  (atomic JSON file store in the app's private storage), `SettingsStore`.
+- `ui/theme/` — colours, typography (Inter), light and dark palettes, accent colours.
+- `ui/components/` — top bar, search field, inset group, separators, FAB, icon set.
+- `ui/screens/` — folders, notes list, editor, settings, recently deleted.
+- `ui/Strings.kt` — UI copy in English (Arabic is added in stage 7).
+
+## Screenshots
+
+See `docs/screenshots/`.
