@@ -20,6 +20,7 @@ dependencies {
     api(project(":core:data"))
     implementation(project(":core:design"))
     implementation(project(":core:common"))
+    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(platform(libs.compose.bom))

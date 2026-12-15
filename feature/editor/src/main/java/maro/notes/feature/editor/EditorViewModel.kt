@@ -7,6 +7,7 @@ import maro.notes.data.Block
 import maro.notes.data.ChecklistBlock
 import maro.notes.data.ChecklistItem
 import maro.notes.data.Graph
+import maro.notes.data.FileBlock
 import maro.notes.data.ImageBlock
 import maro.notes.data.Note
 import maro.notes.data.ParagraphBlock
@@ -277,5 +278,10 @@ class EditorViewModel(private val noteId: String) : ViewModel() {
     /** Adds a picked image after the anchor. */
     fun addImage(path: String, anchor: String?) {
         insertBlockAfter(anchor, ImageBlock(path = path))
+    }
+
+    /** Adds an attached file after the anchor. */
+    fun addFile(path: String, name: String, mime: String, size: Long, anchor: String?) {
+        insertBlockAfter(anchor, FileBlock(path = path, name = name, mime = mime, size = size))
     }
 }

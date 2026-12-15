@@ -49,6 +49,7 @@ import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import maro.notes.data.ChecklistItem
+import maro.notes.util.AttachmentStore
 import maro.notes.util.ImageStore
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -80,12 +81,14 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import maro.notes.data.Block
 import maro.notes.data.ChecklistBlock
 import maro.notes.data.DividerBlock
 import maro.notes.data.Graph
+import maro.notes.data.FileBlock
 import maro.notes.data.ImageBlock
 import maro.notes.data.Note
 import maro.notes.data.ParagraphBlock
@@ -141,6 +144,19 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
                 val path = ImageStore.import(context, uri)
                 if (path != null) {
                     withContext(Dispatchers.Main) { vm.addImage(path, anchorId()) }
+                }
+            }
+        }
+    }
+
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                val (name, size) = AttachmentStore.describe(context, uri)
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                val path = AttachmentStore.import(context, uri, name)
+                if (path != null) {
+                    withContext(Dispatchers.Main) { vm.addFile(path, name, mime, size, anchorId()) }
                 }
             }
         }
@@ -220,6 +236,7 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
                             onFocused = { activeId = block.id },
                         )
                         is ImageBlock -> ImageField(block = block)
+                        is FileBlock -> FileField(block = block)
                         is TableBlock -> TableField(
                             block = block,
                             onCell = { row, col, text -> vm.setCell(block.id, row, col, text) },
@@ -256,6 +273,10 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
                 ToolbarIcon(Icons.Image, label = "Image", onClick = {
                     activeId = activeId ?: blocks.lastOrNull()?.id
                     pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                })
+                ToolbarIcon(Icons.Paperclip, label = "Attach", onClick = {
+                    activeId = activeId ?: blocks.lastOrNull()?.id
+                    pickFile.launch(arrayOf("*/*"))
                 })
                 Spacer(Modifier.weight(1f))
                 ToolbarIcon(Icons.Undo, label = "Undo", onClick = { vm.undo() }, enabled = vm.canUndo)
@@ -447,6 +468,54 @@ private fun TableAction(label: String, onClick: () -> Unit) {
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Text(label, style = MaroText.footnote, color = colors.accent)
+    }
+}
+
+@Composable
+private fun FileField(block: FileBlock) {
+    val colors = LocalMaroColors.current
+    val context = LocalContext.current
+    val size = remember(block.size) { AttachmentStore.humanSize(block.size) }
+    fun open() {
+        val file = java.io.File(block.path)
+        if (!file.exists()) return
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.files",
+                file,
+            )
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(uri, block.mime.ifBlank { "*/*" })
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(android.content.Intent.createChooser(intent, block.name))
+        } catch (_: Throwable) {
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.searchFill)
+            .pressable(onClick = { open() })
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Paperclip, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = block.name.ifBlank { "Attachment" },
+                style = MaroText.rowSubtitle.copy(fontWeight = FontWeight.Medium),
+                color = colors.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (size.isNotEmpty()) {
+                Text(size, style = MaroText.footnote, color = colors.secondaryLabel)
+            }
+        }
     }
 }
 

@@ -55,6 +55,7 @@ data class Note(
                 is ParagraphBlock -> b.text
                 is ChecklistBlock -> b.items.joinToString("\n") { it.text }
                 is ImageBlock -> ""
+                is FileBlock -> b.name
                 is TableBlock -> b.rows.joinToString("\n") { row -> row.joinToString("  ") }
                 is DividerBlock -> ""
             }
@@ -67,6 +68,7 @@ data class Note(
                     is ParagraphBlock -> b.text
                     is ChecklistBlock -> b.items.joinToString(" ") { it.text }
                     is ImageBlock -> "Image"
+                    is FileBlock -> b.name
                     is TableBlock -> "Table"
                     is DividerBlock -> ""
                 }
@@ -126,6 +128,17 @@ data class ChecklistBlock(
 data class ImageBlock(
     override val id: String = newId(),
     val path: String = "",
+) : Block()
+
+/** A file the user attached to the note: copied into app storage, opened on tap. */
+@Serializable
+@SerialName("file")
+data class FileBlock(
+    override val id: String = newId(),
+    val path: String = "",
+    val name: String = "",
+    val mime: String = "",
+    val size: Long = 0L,
 ) : Block()
 
 @Serializable

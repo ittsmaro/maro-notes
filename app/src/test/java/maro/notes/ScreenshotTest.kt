@@ -304,4 +304,25 @@ class ScreenshotTest {
         }
         capture("14_smart_folders_light")
     }
+
+    @Test
+    fun fileBlockLight() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val file = java.io.File(context.filesDir, "attachments").apply { mkdirs() }
+            .resolve("term-plan.pdf")
+        if (!file.exists()) file.writeText("not a real pdf")
+        val folder = repo().data.value.folders.first()
+        val note = repo().createNote(folder.id).copy(
+            blocks = listOf(
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.TITLE, text = "Term plan"),
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.BODY, text = "Everything for the term in one place."),
+                maro.notes.data.FileBlock(path = file.absolutePath, name = "term-plan.pdf", mime = "application/pdf", size = 348_000),
+                maro.notes.data.FileBlock(path = file.absolutePath, name = "reading-list.docx", mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size = 24_000),
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.BODY, text = "Print both before Sunday."),
+            ),
+        )
+        repo().saveNote(note)
+        set(false) { EditorScreen(noteId = note.id, backLabel = "Notes", onBack = {}) }
+        capture("15_files_light")
+    }
 }
