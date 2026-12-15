@@ -74,10 +74,14 @@ class ScreenshotTest {
         rule.waitForIdle()
     }
 
-    private fun set(dark: Boolean, content: @Composable () -> Unit) {
+    private fun set(dark: Boolean, ar: Boolean = false, content: @Composable () -> Unit) {
         rule.setContent {
             MaroTheme(dark = dark, accentId = "yellow") {
-                androidx.compose.runtime.CompositionLocalProvider(LocalStrings provides Strings(Lang.EN)) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalStrings provides Strings(if (ar) Lang.AR else Lang.EN),
+                    androidx.compose.ui.platform.LocalLayoutDirection provides
+                        if (ar) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+                ) {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { content() }
                 }
             }
@@ -415,5 +419,54 @@ class ScreenshotTest {
         canvas.drawColor(0xFFD8D8DE.toInt())
         view.draw(canvas)
         saveBitmap("19_widget_light", bitmap)
+    }
+
+    @Test
+    fun foldersArabic() {
+        val data = repo().data.value
+        set(false, ar = true) {
+            FoldersScreen(
+                folders = data.folders.map { f ->
+                    FolderRowUi(f.id, f.name, data.notes.count { it.folderId == f.id && !it.trashed })
+                },
+                onOpenFolder = {}, onNewFolder = {}, onNewNote = {}, onSearch = {}, onSettings = {}, onRecentlyDeleted = {},
+            )
+        }
+        capture("20_folders_ar")
+    }
+
+    @Test
+    fun notesArabic() {
+        val data = repo().data.value
+        val folder = data.folders.first()
+        set(false, ar = true) {
+            NotesListScreen(
+                title = folder.name,
+                notes = data.notes.filter { it.folderId == folder.id },
+                onOpenNote = {}, onNewNote = {}, onBack = {}, onSearch = {}, onRename = {}, onDeleteFolder = {},
+                onDeleteNote = {}, onTogglePin = {},
+            )
+        }
+        capture("21_notes_ar")
+    }
+
+    @Test
+    fun editorArabic() {
+        val note = repo().data.value.notes.first()
+        set(false, ar = true) { EditorScreen(noteId = note.id, backLabel = "Notes", onBack = {}) }
+        capture("22_editor_ar")
+    }
+
+    @Test
+    fun settingsArabic() {
+        set(false, ar = true) {
+            SettingsScreen(
+                themeMode = ThemeMode.SYSTEM,
+                accentId = "yellow",
+                onThemeMode = {}, onAccent = {}, onBack = {}, versionName = "1.9.0",
+                language = "ar",
+            )
+        }
+        capture("23_settings_ar")
     }
 }

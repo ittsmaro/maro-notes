@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,13 @@ fun Modifier.pressable(onClick: () -> Unit, enabled: Boolean = true): Modifier {
             enabled = enabled,
             onClick = onClick,
         )
+}
+
+/** Flips a directional glyph (chevron, arrow) when the layout is right-to-left. */
+@Composable
+fun Modifier.mirrorForRtl(): Modifier {
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    return if (rtl) this.graphicsLayer { scaleX = -1f } else this
 }
 
 @Composable
@@ -88,7 +96,7 @@ fun TopBar(
                     imageVector = Icons.ChevronLeft,
                     contentDescription = "Back",
                     tint = colors.accent,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(26.dp).mirrorForRtl(),
                 )
                 if (backLabel != null) {
                     Text(backLabel, style = MaroText.button, color = colors.accent, maxLines = 1)

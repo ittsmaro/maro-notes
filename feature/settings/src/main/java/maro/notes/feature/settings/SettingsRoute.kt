@@ -17,6 +17,7 @@ fun SettingsRoute(versionName: String, onBack: () -> Unit) {
     val themeMode by viewModel.themeMode.collectAsState()
     val accentId by viewModel.accent.collectAsState()
     val appLock by viewModel.appLock.collectAsState()
+    val language by viewModel.language.collectAsState()
     SettingsScreen(
         themeMode = themeMode,
         accentId = accentId,
@@ -24,6 +25,8 @@ fun SettingsRoute(versionName: String, onBack: () -> Unit) {
         onAccent = { viewModel.onEvent(SettingsUiEvent.SetAccent(it)) },
         appLock = appLock,
         onAppLock = { viewModel.onEvent(SettingsUiEvent.SetAppLock(it)) },
+        language = language,
+        onLanguage = { viewModel.onEvent(SettingsUiEvent.SetLanguage(it)) },
         onBack = onBack,
         versionName = versionName,
     )

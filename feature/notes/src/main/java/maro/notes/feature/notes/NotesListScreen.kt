@@ -250,7 +250,7 @@ private fun NoteRowItem(
                         }
                         Text(
                             text = note.title.ifBlank { "New Note" },
-                            style = MaroText.rowTitle,
+                            style = MaroText.rowTitle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                             color = colors.label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -269,7 +269,7 @@ private fun NoteRowItem(
                             )
                         } else {
                         Text(
-                            text = formatListDate(note.updatedAt),
+                            text = formatListDate(note.updatedAt, LocalStrings.current.isArabic),
                             style = MaroText.rowSubtitle,
                             color = colors.secondaryLabel,
                             maxLines = 1,
@@ -278,7 +278,7 @@ private fun NoteRowItem(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = note.preview,
-                                style = MaroText.rowSubtitle,
+                                style = MaroText.rowSubtitle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                                 color = colors.secondaryLabel,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

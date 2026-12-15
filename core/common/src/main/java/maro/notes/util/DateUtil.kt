@@ -5,18 +5,19 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-fun formatListDate(time: Long): String {
+fun formatListDate(time: Long, arabic: Boolean = false): String {
+    val locale = if (arabic) Locale("ar") else Locale.getDefault()
     val now = Calendar.getInstance()
     val then = Calendar.getInstance().apply { timeInMillis = time }
     val sameYear = now.get(Calendar.YEAR) == then.get(Calendar.YEAR)
     val dayDiff = daysBetween(then, now)
-    val time24 = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(time))
+    val time24 = SimpleDateFormat("HH:mm", locale).format(Date(time)).let { if (arabic) "\u200E$it" else it }
     return when {
         dayDiff == 0L -> time24
-        dayDiff == 1L -> "Yesterday"
-        dayDiff in 2..6 -> SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(time))
-        sameYear -> SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(time))
-        else -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(time))
+        dayDiff == 1L -> if (arabic) "أمس" else "Yesterday"
+        dayDiff in 2..6 -> SimpleDateFormat("EEEE", locale).format(Date(time))
+        sameYear -> SimpleDateFormat("d MMM", locale).format(Date(time))
+        else -> SimpleDateFormat("d MMM yyyy", locale).format(Date(time))
     }
 }
 
@@ -28,7 +29,10 @@ private fun daysBetween(from: Calendar, to: Calendar): Long {
     return (b.timeInMillis - a.timeInMillis) / (24 * 60 * 60 * 1000)
 }
 
-fun formatEditorDate(time: Long): String {
+fun formatEditorDate(time: Long, arabic: Boolean = false): String {
     val cal = Calendar.getInstance().apply { timeInMillis = time }
-    return SimpleDateFormat("d MMMM yyyy 'at' HH:mm", Locale.getDefault()).format(cal.time)
+    val locale = if (arabic) Locale("ar") else Locale.getDefault()
+    val pattern = if (arabic) "d MMMM yyyy 'الساعة' HH:mm" else "d MMMM yyyy 'at' HH:mm"
+    val text = SimpleDateFormat(pattern, locale).format(cal.time)
+    return if (arabic) "\u200E$text" else text
 }

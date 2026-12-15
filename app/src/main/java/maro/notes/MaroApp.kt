@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.fragment.app.FragmentActivity
@@ -125,7 +126,14 @@ fun MaroApp(
     MaroTheme(dark = dark, accentId = accentId) {
         val colors = LocalMaroColors.current
         val data by repo.data.collectAsState()
-        val strings = remember { Strings(Lang.EN) }
+        val languageCode by settings.language.collectAsState()
+        val systemArabic = remember { java.util.Locale.getDefault().language == "ar" }
+        val arabic = when (languageCode) {
+            "ar" -> true
+            "en" -> false
+            else -> systemArabic
+        }
+        val strings = remember(arabic) { Strings(if (arabic) Lang.AR else Lang.EN) }
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         var stack by remember { mutableStateOf(listOf<Route>(Route.Folders)) }
@@ -224,7 +232,10 @@ fun MaroApp(
         val previousRoute = stack.getOrNull(stack.size - 2)
         val swipeEnabled = previousRoute != null
 
-        CompositionLocalProvider(LocalStrings provides strings) {
+        CompositionLocalProvider(
+            LocalStrings provides strings,
+            LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        ) {
             if (appLockEnabled && !appUnlocked) {
                 LockScreen(
                     title = strings.appLocked,

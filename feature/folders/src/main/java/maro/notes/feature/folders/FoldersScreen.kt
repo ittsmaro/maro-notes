@@ -50,6 +50,7 @@ import maro.notes.ui.components.RoundButton
 import maro.notes.ui.components.RowDivider
 import maro.notes.ui.components.SearchPill
 import maro.notes.ui.components.SectionHeader
+import maro.notes.ui.components.mirrorForRtl
 import maro.notes.ui.components.TopBar
 import maro.notes.ui.components.pressable
 import maro.notes.ui.theme.Dimens
@@ -215,7 +216,7 @@ private fun FolderRow(name: String, count: String, onClick: () -> Unit) {
         Text(name, style = MaroText.rowTitle, color = colors.label, modifier = Modifier.weight(1f))
         Text(count, style = MaroText.rowSubtitle, color = colors.secondaryLabel)
         Spacer(Modifier.width(6.dp))
-        Icon(Icons.ChevronRight, contentDescription = null, tint = colors.tertiaryLabel, modifier = Modifier.size(16.dp))
+        Icon(Icons.ChevronRight, contentDescription = null, tint = colors.tertiaryLabel, modifier = Modifier.size(16.dp).mirrorForRtl())
     }
 }
 
@@ -239,7 +240,7 @@ private fun SmartFolderRow(name: String, subtitle: String?, count: String, onCli
         }
         Text(count, style = MaroText.rowSubtitle, color = colors.secondaryLabel)
         Spacer(Modifier.width(6.dp))
-        Icon(Icons.ChevronRight, contentDescription = null, tint = colors.tertiaryLabel, modifier = Modifier.size(16.dp))
+        Icon(Icons.ChevronRight, contentDescription = null, tint = colors.tertiaryLabel, modifier = Modifier.size(16.dp).mirrorForRtl())
     }
 }
 
@@ -262,7 +263,7 @@ fun SimpleRow(
         Spacer(Modifier.width(13.dp))
         Text(title, style = MaroText.rowTitle, color = colors.label, modifier = Modifier.weight(1f))
         if (onClick != null) {
-            Icon(Icons.ChevronRight, contentDescription = null, tint = colors.tertiaryLabel, modifier = Modifier.size(16.dp))
+            Icon(Icons.ChevronRight, contentDescription = null, tint = colors.tertiaryLabel, modifier = Modifier.size(16.dp).mirrorForRtl())
         }
     }
 }

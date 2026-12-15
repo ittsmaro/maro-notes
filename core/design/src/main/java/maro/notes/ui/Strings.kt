@@ -8,6 +8,13 @@ enum class Lang { EN, AR }
 class Strings(val lang: Lang) {
     private val ar: Boolean get() = lang == Lang.AR
 
+    /** True when the interface is Arabic; also drives RTL and Arabic dates. */
+    val isArabic: Boolean get() = ar
+
+    val english: String get() = "English"
+    val arabicName: String get() = "العربية"
+    val languageSystem: String get() = if (ar) "النظام" else "System"
+
     val folders: String get() = if (ar) "المجلدات" else "Folders"
     val notes: String get() = if (ar) "النوتات" else "Notes"
     val search: String get() = if (ar) "بحث" else "Search"

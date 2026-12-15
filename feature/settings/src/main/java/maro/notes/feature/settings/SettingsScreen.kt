@@ -54,6 +54,8 @@ fun SettingsScreen(
     onAccent: (String) -> Unit,
     appLock: Boolean = false,
     onAppLock: (Boolean) -> Unit = {},
+    language: String = "system",
+    onLanguage: (String) -> Unit = {},
     onBack: () -> Unit,
     versionName: String,
 ) {
@@ -101,6 +103,16 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                    }
+                }
+                item {
+                    SectionHeader(strings.language)
+                    InsetGroup {
+                        ThemeModeRow(strings.languageSystem, language == "system") { onLanguage("system") }
+                        RowDivider(startIndent = 20)
+                        ThemeModeRow(strings.english, language == "en") { onLanguage("en") }
+                        RowDivider(startIndent = 20)
+                        ThemeModeRow(strings.arabicName, language == "ar") { onLanguage("ar") }
                     }
                 }
                 item {

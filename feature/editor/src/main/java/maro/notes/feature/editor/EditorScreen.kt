@@ -223,7 +223,7 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit, onShare:
                     .padding(horizontal = 20.dp),
             ) {
                 Spacer(Modifier.height(6.dp))
-                Text(formatEditorDate(vm.createdAt), style = MaroText.footnote, color = colors.secondaryLabel)
+                Text(formatEditorDate(vm.createdAt, strings.isArabic), style = MaroText.footnote, color = colors.secondaryLabel)
                 Spacer(Modifier.height(10.dp))
                 blocks.forEachIndexed { index, block ->
                     when (block) {
@@ -643,7 +643,7 @@ private fun ParagraphField(
     onBackspaceEmpty: () -> Unit,
     onFocused: () -> Unit,
 ) {
-    val style = blockStyle(block.style)
+    val style = blockStyle(block.style).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
     val placeholder = when {
         block.style == ParagraphStyle.TITLE -> strings.noteTitleHint
         block.style == ParagraphStyle.BODY && index == 1 -> strings.noteBodyHint
