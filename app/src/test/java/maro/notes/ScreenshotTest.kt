@@ -151,7 +151,7 @@ class ScreenshotTest {
         set(false) {
             SettingsScreen(
                 themeMode = ThemeMode.SYSTEM, accentId = "yellow",
-                onThemeMode = {}, onAccent = {}, onBack = {}, versionName = "1.0",
+                onThemeMode = {}, onAccent = {}, onBack = {}, versionName = BuildConfig.VERSION_NAME,
             )
         }
         capture("07_settings_light")

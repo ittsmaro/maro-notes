@@ -6,21 +6,23 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,6 +52,7 @@ import maro.notes.data.Note
 import maro.notes.ui.LocalStrings
 import maro.notes.ui.theme.MaroText
 import maro.notes.ui.components.EmptyState
+import maro.notes.ui.components.CircledEllipsis
 import maro.notes.ui.components.Icons
 import maro.notes.ui.components.LargeTitle
 import maro.notes.ui.components.RoundButton
@@ -59,6 +62,7 @@ import maro.notes.ui.components.TopBar
 import maro.notes.ui.components.pressable
 import maro.notes.ui.theme.Dimens
 import maro.notes.ui.theme.LocalMaroColors
+import maro.notes.ui.theme.squircle
 import maro.notes.util.formatListDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,17 +90,47 @@ fun NotesListScreen(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "smallTitle",
     )
+    val barAlpha by animateFloatAsState(
+        targetValue = if (collapsed) 0.94f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "bar",
+    )
     var menuOpen by remember { mutableStateOf(false) }
     val pinned = notes.filter { it.pinned }
     val others = notes.filterNot { it.pinned }
+    val topInset = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(colors.background)
-            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
-    ) {
-        Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(colors.background)) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(top = topInset + 44.dp, bottom = 140.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item { LargeTitle(title) }
+            item {
+                SearchPill(text = strings.search, onClick = onSearch)
+                Spacer(Modifier.height(10.dp))
+            }
+            if (pinned.isNotEmpty()) {
+                item { PinnedHeader(strings.pinned) }
+                items(pinned, key = { it.id }) { note ->
+                    NoteRowItem(note, onOpenNote, onDeleteNote, onTogglePin)
+                }
+            }
+            items(others, key = { it.id }) { note ->
+                NoteRowItem(note, onOpenNote, onDeleteNote, onTogglePin)
+            }
+            if (notes.isEmpty()) {
+                item { EmptyState(strings.emptyNotes, strings.emptyNotesHint) }
+            }
+        }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(colors.barBackground.copy(alpha = barAlpha))
+                .statusBarsPadding(),
+        ) {
             TopBar(
                 smallTitle = if (smallAlpha > 0.5f) title else null,
                 onBack = onBack,
@@ -105,12 +139,12 @@ fun NotesListScreen(
                     Box {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(44.dp)
+                                .clip(squircle(12.dp))
                                 .pressable(onClick = { menuOpen = true }),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.More, contentDescription = strings.more, tint = colors.accent, modifier = Modifier.size(22.dp))
+                            CircledEllipsis()
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
@@ -126,30 +160,12 @@ fun NotesListScreen(
                     Spacer(Modifier.width(4.dp))
                 },
             )
-
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(bottom = 120.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                item { LargeTitle(title) }
-                item {
-                    SearchPill(text = strings.search, onClick = onSearch)
-                    Spacer(Modifier.height(10.dp))
-                }
-                if (pinned.isNotEmpty()) {
-                    item { PinnedHeader(strings.pinned) }
-                    items(pinned, key = { it.id }) { note ->
-                        NoteRowItem(note, onOpenNote, onDeleteNote, onTogglePin)
-                    }
-                }
-                items(others, key = { it.id }) { note ->
-                    NoteRowItem(note, onOpenNote, onDeleteNote, onTogglePin)
-                }
-                if (notes.isEmpty()) {
-                    item { EmptyState(strings.emptyNotes, strings.emptyNotesHint) }
-                }
-            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(colors.separator.copy(alpha = barAlpha)),
+            )
         }
 
         RoundButton(
@@ -157,6 +173,7 @@ fun NotesListScreen(
             onClick = onNewNote,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
                 .padding(end = Dimens.screenPadding, bottom = 28.dp),
         )
     }
@@ -218,7 +235,12 @@ private fun NoteRowItem(
                         onLongClick = { menuOpen = true },
                     ),
             ) {
-                Column(Modifier.padding(start = Dimens.screenPadding, end = Dimens.screenPadding, top = 10.dp, bottom = 10.dp)) {
+                Column(
+                    Modifier
+                        .heightIn(min = 72.dp)
+                        .padding(start = Dimens.screenPadding, end = Dimens.screenPadding, top = 12.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (note.pinned) {
                             Icon(Icons.Pin, contentDescription = null, tint = colors.secondaryLabel, modifier = Modifier.size(11.dp))

@@ -12,6 +12,23 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -106,8 +123,92 @@ fun MaroApp() {
 
         BackHandler(enabled = stack.size > 1) { pop() }
 
+        val density = LocalDensity.current
+        val layoutDirection = LocalLayoutDirection.current
+        val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+        val edgePx = with(density) { 28.dp.toPx() }
+        var dragX by remember { mutableFloatStateOf(0f) }
+        val scopeDrag = rememberCoroutineScope()
+        val previousRoute = stack.getOrNull(stack.size - 2)
+        val swipeEnabled = previousRoute != null
+
         CompositionLocalProvider(LocalStrings provides strings) {
             Box(Modifier.fillMaxSize().background(colors.background)) {
+                if (swipeEnabled && dragX > 0f) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { translationX = -screenWidthPx * 0.28f * (dragX / screenWidthPx) },
+                    ) {
+                        when (previousRoute) {
+                            Route.Folders -> FoldersScreen(
+                                folders = data.folders,
+                                countFor = { id -> data.notes.count { it.folderId == id && !it.trashed } },
+                                onOpenFolder = {}, onNewFolder = {}, onNewNote = {}, onSearch = {}, onSettings = {}, onRecentlyDeleted = {},
+                            )
+                            is Route.NotesList -> NotesListScreen(
+                                title = data.folders.firstOrNull { it.id == previousRoute.folderId }?.name ?: strings.notes,
+                                notes = data.notes.filter { it.folderId == previousRoute.folderId && !it.trashed }
+                                    .sortedWith(compareByDescending<maro.notes.data.Note> { it.pinned }.thenByDescending { it.updatedAt }),
+                                onOpenNote = {}, onNewNote = {}, onBack = {}, onSearch = {}, onRename = {}, onDeleteFolder = {},
+                                onDeleteNote = {}, onTogglePin = {},
+                            )
+                            else -> Box(Modifier.fillMaxSize().background(colors.background))
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.10f * (dragX / screenWidthPx))),
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { translationX = if (layoutDirection == LayoutDirection.Rtl) -dragX else dragX }
+                        .pointerInput(swipeEnabled, screenWidthPx) {
+                            if (!swipeEnabled) return@pointerInput
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val startX = down.position.x
+                                val atEdge = if (layoutDirection == LayoutDirection.Rtl) {
+                                    startX > size.width - edgePx
+                                } else {
+                                    startX < edgePx
+                                }
+                                if (!atEdge) return@awaitEachGesture
+                                var active = false
+                                var travelled = 0f
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.changedToUpIgnoreConsumed()) break
+                                    val dx = change.positionChange().x
+                                    travelled += if (layoutDirection == LayoutDirection.Rtl) -dx else dx
+                                    if (!active && travelled > viewConfiguration.touchSlop) active = true
+                                    if (active) {
+                                        change.consume()
+                                        dragX = (dragX + if (layoutDirection == LayoutDirection.Rtl) -dx else dx)
+                                            .coerceIn(0f, screenWidthPx)
+                                    }
+                                }
+                                if (active) {
+                                    val complete = dragX > screenWidthPx * 0.33f
+                                    scopeDrag.launch {
+                                        animate(
+                                            initialValue = dragX,
+                                            targetValue = if (complete) screenWidthPx else 0f,
+                                            animationSpec = if (complete) tween(200) else spring(stiffness = Spring.StiffnessMediumLow),
+                                        ) { value, _ -> dragX = value }
+                                        if (complete) {
+                                            dragX = 0f
+                                            pop()
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                ) {
                 AnimatedContent(
                     targetState = stack.last(),
                     transitionSpec = {
@@ -198,6 +299,7 @@ fun MaroApp() {
                             onBack = { pop() },
                         )
                     }
+                }
                 }
                 SnackbarHost(
                     hostState = snackbar,

@@ -3,6 +3,7 @@ package maro.notes.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import maro.notes.ui.theme.MaroText
 import maro.notes.ui.theme.Dimens
 import maro.notes.ui.theme.LocalMaroColors
+import maro.notes.ui.theme.squircle
 
 @Composable
 fun Modifier.pressable(onClick: () -> Unit, enabled: Boolean = true): Modifier {
@@ -146,7 +149,7 @@ fun InsetGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = Dimens.screenPadding)
-            .clip(RoundedCornerShape(Dimens.corner))
+            .clip(squircle(Dimens.corner))
             .background(colors.card),
         content = content,
     )
@@ -197,6 +200,34 @@ fun IconTile(
             modifier = Modifier.size((size * 0.62f).dp),
         )
     }
+}
+
+/**
+ * Apple's circled-ellipsis button: a filled accent circle with three white dots.
+ */
+@Composable
+fun CircledEllipsis(size: Int = 24) {
+    val colors = LocalMaroColors.current
+    Canvas(Modifier.size(size.dp)) {
+        drawCircle(color = colors.accent)
+        val dot = this.size.minDimension * 0.072f
+        val cy = this.size.height / 2f
+        val gap = this.size.width * 0.205f
+        listOf(-gap, 0f, gap).forEach { dx ->
+            drawCircle(color = Color.White, radius = dot, center = Offset(this.size.width / 2f + dx, cy))
+        }
+    }
+}
+
+@Composable
+fun FolderGlyph(size: Int = 26) {
+    val colors = LocalMaroColors.current
+    Icon(
+        imageVector = Icons.Folder,
+        contentDescription = null,
+        tint = colors.accent,
+        modifier = Modifier.size(size.dp),
+    )
 }
 
 @Composable

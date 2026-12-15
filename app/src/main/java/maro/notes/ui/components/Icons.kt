@@ -189,6 +189,21 @@ object Icons {
         }.build()
     }
 
+    val EllipsisCircle: ImageVector by lazy {
+        ImageVector.Builder("EllipsisCircle", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.3f) {
+                moveTo(12f, 2.6f)
+                arcTo(9.4f, 9.4f, 0f, true, true, 12f, 21.4f)
+                arcTo(9.4f, 9.4f, 0f, true, true, 12f, 2.6f)
+                close()
+            }
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(7.6f, 11f); arcTo(1f, 1f, 0f, true, true, 7.6f, 13f); arcTo(1f, 1f, 0f, true, true, 7.6f, 11f); close()
+                moveTo(12f, 11f); arcTo(1f, 1f, 0f, true, true, 12f, 13f); arcTo(1f, 1f, 0f, true, true, 12f, 11f); close()
+                moveTo(16.4f, 11f); arcTo(1f, 1f, 0f, true, true, 16.4f, 13f); arcTo(1f, 1f, 0f, true, true, 16.4f, 11f); close()
+            }
+        }.build()
+    }
     val Check: ImageVector by lazy {
         ImageVector.Builder("Check", 24.dp, 24.dp, 24f, 24f).apply {
             path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.4f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round, strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round) {

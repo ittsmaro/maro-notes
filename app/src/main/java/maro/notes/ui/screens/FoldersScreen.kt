@@ -10,15 +10,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,7 +42,8 @@ import androidx.compose.ui.unit.dp
 import maro.notes.data.Folder
 import maro.notes.ui.LocalStrings
 import maro.notes.ui.theme.MaroText
-import maro.notes.ui.components.IconTile
+import maro.notes.ui.components.FolderGlyph
+import maro.notes.ui.components.CircledEllipsis
 import maro.notes.ui.components.Icons
 import maro.notes.ui.components.InsetGroup
 import maro.notes.ui.components.LargeTitle
@@ -53,6 +54,7 @@ import maro.notes.ui.components.TopBar
 import maro.notes.ui.components.pressable
 import maro.notes.ui.theme.Dimens
 import maro.notes.ui.theme.LocalMaroColors
+import maro.notes.ui.theme.squircle
 
 @Composable
 fun FoldersScreen(
@@ -78,27 +80,67 @@ fun FoldersScreen(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "smallTitle",
     )
+    val barAlpha by animateFloatAsState(
+        targetValue = if (collapsed) 0.94f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "bar",
+    )
     var menuOpen by remember { mutableStateOf(false) }
+    val topInset = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(colors.background)
-            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
-    ) {
-        Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(colors.background)) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(top = topInset + 44.dp, bottom = 140.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item { LargeTitle(strings.folders) }
+            item {
+                SearchPill(text = strings.search, onClick = onSearch)
+                Spacer(Modifier.height(16.dp))
+            }
+            item {
+                InsetGroup {
+                    folders.forEachIndexed { index, folder ->
+                        FolderRow(
+                            name = folder.name,
+                            count = strings.noteCount(countFor(folder.id)),
+                            onClick = { onOpenFolder(folder.id) },
+                        )
+                        if (index != folders.lastIndex) RowDivider(startIndent = 44)
+                    }
+                }
+            }
+            item {
+                Spacer(Modifier.height(22.dp))
+                InsetGroup {
+                    SimpleRow(
+                        icon = Icons.Trash,
+                        title = strings.recentlyDeleted,
+                        onClick = onRecentlyDeleted,
+                    )
+                }
+            }
+        }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(colors.barBackground.copy(alpha = barAlpha))
+                .statusBarsPadding(),
+        ) {
             TopBar(
                 smallTitle = if (smallAlpha > 0.5f) strings.folders else null,
                 actions = {
                     Box {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(44.dp)
+                                .clip(squircle(12.dp))
                                 .pressable(onClick = { menuOpen = true }),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.More, contentDescription = strings.more, tint = colors.accent, modifier = Modifier.size(22.dp))
+                            CircledEllipsis()
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
@@ -118,40 +160,12 @@ fun FoldersScreen(
                     Spacer(Modifier.width(4.dp))
                 },
             )
-
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(bottom = 120.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                item { LargeTitle(strings.folders) }
-                item {
-                    SearchPill(text = strings.search, onClick = onSearch)
-                    Spacer(Modifier.height(16.dp))
-                }
-                item {
-                    InsetGroup {
-                        folders.forEachIndexed { index, folder ->
-                            FolderRow(
-                                name = folder.name,
-                                count = strings.noteCount(countFor(folder.id)),
-                                onClick = { onOpenFolder(folder.id) },
-                            )
-                            if (index != folders.lastIndex) RowDivider(startIndent = 56)
-                        }
-                    }
-                }
-                item {
-                    Spacer(Modifier.height(22.dp))
-                    InsetGroup {
-                        SimpleRow(
-                            icon = Icons.Trash,
-                            title = strings.recentlyDeleted,
-                            onClick = onRecentlyDeleted,
-                        )
-                    }
-                }
-            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(colors.separator.copy(alpha = barAlpha)),
+            )
         }
 
         RoundButton(
@@ -159,6 +173,7 @@ fun FoldersScreen(
             onClick = onNewNote,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
                 .padding(end = Dimens.screenPadding, bottom = 28.dp),
         )
     }
@@ -174,7 +189,7 @@ private fun FolderRow(name: String, count: String, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(Icons.Folder, size = 29)
+        FolderGlyph(size = 26)
         Spacer(Modifier.width(13.dp))
         Text(name, style = MaroText.rowTitle, color = colors.label, modifier = Modifier.weight(1f))
         Text(count, style = MaroText.rowSubtitle, color = colors.secondaryLabel)

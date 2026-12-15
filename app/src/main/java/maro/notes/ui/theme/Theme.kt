@@ -65,7 +65,7 @@ val LocalMaroColors = staticCompositionLocalOf {
         label = Color.Black,
         secondaryLabel = Color(0x993C3C43),
         tertiaryLabel = Color(0x4D3C3C43),
-        separator = Color(0xFFC6C6C8),
+        separator = Color(0x4A3C3C43),
         searchFill = Color(0xFFE3E3E8),
         barBackground = Color(0xFFF9F9F9),
         destructive = Color(0xFFFF3B30),
@@ -95,7 +95,7 @@ val MaroTypography = Typography(
 )
 
 object MaroText {
-    val largeTitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 41.sp, letterSpacing = (-0.6).sp)
+    val largeTitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 41.sp, letterSpacing = (-0.4).sp)
     val navTitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp)
     val rowTitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp)
     val rowSubtitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 20.sp)
@@ -121,7 +121,7 @@ fun MaroTheme(
             label = Color(0xFFFFFFFF),
             secondaryLabel = Color(0x99EBEBF5),
             tertiaryLabel = Color(0x4DEBEBF5),
-            separator = Color(0xFF38383A),
+            separator = Color(0x99545458),
             searchFill = Color(0xFF1C1C1E),
             barBackground = Color(0xFF1C1C1E),
             destructive = Color(0xFFFF453A),
@@ -137,7 +137,7 @@ fun MaroTheme(
             label = Color(0xFF000000),
             secondaryLabel = Color(0x993C3C43),
             tertiaryLabel = Color(0x4D3C3C43),
-            separator = Color(0xFFC6C6C8),
+            separator = Color(0x4A3C3C43),
             searchFill = Color(0xFFE3E3E8),
             barBackground = Color(0xFFF9F9F9),
             destructive = Color(0xFFFF3B30),
