@@ -164,6 +164,10 @@ class NotesRepository(context: Context) {
         update { d -> d.copy(notes = d.notes.map { if (it.id == id) it.copy(pinned = pinned, updatedAt = System.currentTimeMillis()) else it }) }
     }
 
+    fun setLocked(id: String, locked: Boolean) {
+        update { d -> d.copy(notes = d.notes.map { if (it.id == id) it.copy(locked = locked) else it }) }
+    }
+
     fun trashNote(id: String) {
         update { d ->
             d.copy(notes = d.notes.map { if (it.id == id) it.copy(trashed = true, pinned = false, deletedAt = System.currentTimeMillis()) else it })

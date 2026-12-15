@@ -14,9 +14,17 @@ class SettingsStore(context: Context) {
     )
     val accent = MutableStateFlow(prefs.getString("accent", "yellow") ?: "yellow")
 
+    /** Ask for the fingerprint, face unlock or screen lock before the app opens. */
+    val appLock = MutableStateFlow(prefs.getBoolean("appLock", false))
+
     fun setTheme(mode: ThemeMode) {
         prefs.edit().putString("theme", mode.name).apply()
         themeMode.value = mode
+    }
+
+    fun setAppLock(enabled: Boolean) {
+        prefs.edit().putBoolean("appLock", enabled).apply()
+        appLock.value = enabled
     }
 
     fun setAccent(id: String) {

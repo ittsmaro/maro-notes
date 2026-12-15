@@ -248,6 +248,28 @@ object Icons {
             }
         }.build()
     }
+    val Lock: ImageVector by lazy {
+        ImageVector.Builder("lock", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+                strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+            ) {
+                moveTo(6f, 10.5f)
+                lineTo(18f, 10.5f)
+                lineTo(18f, 20f)
+                lineTo(6f, 20f)
+                close()
+                moveTo(8.5f, 10.5f)
+                lineTo(8.5f, 7.5f)
+                curveTo(8.5f, 5.6f, 10.1f, 4f, 12f, 4f)
+                curveTo(13.9f, 4f, 15.5f, 5.6f, 15.5f, 7.5f)
+                lineTo(15.5f, 10.5f)
+            }
+        }.build()
+    }
+
     val Paperclip: ImageVector by lazy {
         ImageVector.Builder("paperclip", 24.dp, 24.dp, 24f, 24f).apply {
             path(

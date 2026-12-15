@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -51,6 +52,8 @@ fun SettingsScreen(
     accentId: String,
     onThemeMode: (ThemeMode) -> Unit,
     onAccent: (String) -> Unit,
+    appLock: Boolean = false,
+    onAppLock: (Boolean) -> Unit = {},
     onBack: () -> Unit,
     versionName: String,
 ) {
@@ -97,6 +100,23 @@ fun SettingsScreen(
                                         .pressable(onClick = { onAccent(accent.id) }),
                                 )
                             }
+                        }
+                    }
+                }
+                item {
+                    SectionHeader(strings.security)
+                    InsetGroup {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(strings.appLock, style = MaroText.rowTitle, color = colors.label)
+                                Spacer(Modifier.height(2.dp))
+                                Text(strings.appLockHint, style = MaroText.footnote, color = colors.secondaryLabel)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Switch(checked = appLock, onCheckedChange = onAppLock)
                         }
                     }
                 }

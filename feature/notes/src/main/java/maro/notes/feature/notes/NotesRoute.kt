@@ -26,6 +26,7 @@ fun NotesRoute(
     onRename: () -> Unit,
     onDeleteFolder: () -> Unit,
     onNoteTrashed: (Note) -> Unit = {},
+    onToggleLock: (Note) -> Unit = {},
 ) {
     val viewModel: NotesViewModel = viewModel(
         key = "notes-$folderId",
@@ -49,5 +50,6 @@ fun NotesRoute(
             onNoteTrashed(note)
         },
         onTogglePin = { note -> viewModel.onEvent(NotesUiEvent.TogglePin(note.id)) },
+        onToggleLock = onToggleLock,
     )
 }

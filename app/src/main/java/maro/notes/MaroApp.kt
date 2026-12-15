@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,7 +57,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import maro.notes.security.Biometric
+import maro.notes.security.LockScreen
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
@@ -113,6 +121,45 @@ fun MaroApp() {
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         var stack by remember { mutableStateOf(listOf<Route>(Route.Folders)) }
+        val appLockEnabled by settings.appLock.collectAsState()
+        var appUnlocked by remember { mutableStateOf(!settings.appLock.value) }
+        var unlockedNotes by remember { mutableStateOf(emptySet<String>()) }
+        val activity = LocalContext.current as? FragmentActivity
+        val canAuthenticate = remember { activity?.let { Biometric.canAuthenticate(it) } == true }
+        val lifecycleOwner = LocalLifecycleOwner.current
+
+        DisposableEffect(lifecycleOwner, appLockEnabled) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP && appLockEnabled) appUnlocked = false
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+
+        fun unlockApp() {
+            val host = activity
+            if (host != null && canAuthenticate) {
+                Biometric.prompt(host, strings.appLocked, strings.appLockHint, onSuccess = { appUnlocked = true }, onFailure = {})
+            }
+        }
+
+        fun toggleLock(note: maro.notes.data.Note) {
+            val host = activity
+            if (!note.locked) {
+                repo.setLocked(note.id, true)
+            } else if (host != null && canAuthenticate) {
+                Biometric.prompt(
+                    host,
+                    strings.removeLock,
+                    strings.lockedNoteHint,
+                    onSuccess = { repo.setLocked(note.id, false) },
+                    onFailure = {},
+                )
+            } else {
+                scope.launch { snackbar.showSnackbar(strings.biometricUnavailableHint) }
+            }
+        }
+
         var showNewFolder by remember { mutableStateOf(false) }
         var showNewSmartFolder by remember { mutableStateOf(false) }
         var renameFolderId by remember { mutableStateOf<String?>(null) }
@@ -141,6 +188,14 @@ fun MaroApp() {
         val swipeEnabled = previousRoute != null
 
         CompositionLocalProvider(LocalStrings provides strings) {
+            if (appLockEnabled && !appUnlocked) {
+                LockScreen(
+                    title = strings.appLocked,
+                    subtitle = strings.appLockHint,
+                    available = canAuthenticate,
+                    onUnlock = { unlockApp() },
+                )
+            } else
             Box(Modifier.fillMaxSize().background(colors.background)) {
                 if (swipeEnabled && dragX > 0f) {
                     Box(
@@ -257,6 +312,7 @@ fun MaroApp() {
                             onSearch = { push(Route.Search) },
                             onRename = { renameFolderId = route.folderId },
                             onDeleteFolder = { deleteFolderId = route.folderId },
+                            onToggleLock = { note -> toggleLock(note) },
                             onNoteTrashed = { note ->
                                 scope.launch {
                                     val result = snackbar.showSnackbar(
@@ -271,11 +327,31 @@ fun MaroApp() {
                         is Route.Editor -> {
                             val note = data.notes.firstOrNull { it.id == route.noteId }
                             val folderName = note?.let { n -> data.folders.firstOrNull { it.id == n.folderId }?.name } ?: strings.notes
-                            EditorScreen(
-                                noteId = route.noteId,
-                                backLabel = folderName,
-                                onBack = { pop() },
-                            )
+                            if (note != null && note.locked && route.noteId !in unlockedNotes) {
+                                LockScreen(
+                                    title = strings.lockedNote,
+                                    subtitle = strings.lockedNoteHint,
+                                    available = canAuthenticate,
+                                    onUnlock = {
+                                        val host = activity
+                                        if (host != null && canAuthenticate) {
+                                            Biometric.prompt(
+                                                host,
+                                                strings.lockedNote,
+                                                strings.lockedNoteHint,
+                                                onSuccess = { unlockedNotes = unlockedNotes + route.noteId },
+                                                onFailure = {},
+                                            )
+                                        }
+                                    },
+                                )
+                            } else {
+                                EditorScreen(
+                                    noteId = route.noteId,
+                                    backLabel = folderName,
+                                    onBack = { pop() },
+                                )
+                            }
                         }
                         Route.Search -> SearchRoute(
                             onOpenNote = { push(Route.Editor(it)) },

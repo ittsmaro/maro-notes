@@ -22,6 +22,7 @@ import maro.notes.feature.notes.NotesListScreen
 import maro.notes.feature.search.SearchScreen
 import maro.notes.feature.search.SearchUiState
 import maro.notes.feature.settings.SettingsScreen
+import maro.notes.security.LockScreen
 import maro.notes.feature.trash.TrashScreen
 import maro.notes.ui.theme.MaroTheme
 import org.junit.Rule
@@ -324,5 +325,54 @@ class ScreenshotTest {
         repo().saveNote(note)
         set(false) { EditorScreen(noteId = note.id, backLabel = "Notes", onBack = {}) }
         capture("15_files_light")
+    }
+
+    @Test
+    fun lockScreenLight() {
+        set(false) {
+            LockScreen(
+                title = "Locked Note",
+                subtitle = "Unlock with your fingerprint or screen lock",
+                available = true,
+                onUnlock = {},
+            )
+        }
+        capture("16_lock_light")
+    }
+
+    @Test
+    fun lockScreenUnavailableDark() {
+        set(true) {
+            LockScreen(
+                title = "Locked Note",
+                subtitle = "Unlock with your fingerprint or screen lock",
+                available = false,
+                onUnlock = {},
+            )
+        }
+        capture("17_lock_unavailable_dark")
+    }
+
+    @Test
+    fun lockedNoteInListLight() {
+        val folder = repo().data.value.folders.first()
+        val note = repo().createNote(folder.id).copy(
+            blocks = listOf(
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.TITLE, text = "Bank details"),
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.BODY, text = "Something private."),
+            ),
+        )
+        repo().saveNote(note)
+        repo().setLocked(note.id, true)
+        val data = repo().data.value
+        set(false) {
+            NotesListScreen(
+                title = folder.name,
+                notes = data.notes.filter { it.folderId == folder.id },
+                onOpenNote = {}, onNewNote = {}, onBack = {}, onSearch = {}, onRename = {}, onDeleteFolder = {},
+                onDeleteNote = {}, onTogglePin = {},
+            )
+        }
+        capture("18_locked_note_light")
     }
 }

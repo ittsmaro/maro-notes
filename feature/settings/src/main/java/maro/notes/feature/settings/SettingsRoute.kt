@@ -16,11 +16,14 @@ fun SettingsRoute(versionName: String, onBack: () -> Unit) {
     val viewModel: SettingsViewModel = viewModel()
     val themeMode by viewModel.themeMode.collectAsState()
     val accentId by viewModel.accent.collectAsState()
+    val appLock by viewModel.appLock.collectAsState()
     SettingsScreen(
         themeMode = themeMode,
         accentId = accentId,
         onThemeMode = { viewModel.onEvent(SettingsUiEvent.SetTheme(it)) },
         onAccent = { viewModel.onEvent(SettingsUiEvent.SetAccent(it)) },
+        appLock = appLock,
+        onAppLock = { viewModel.onEvent(SettingsUiEvent.SetAppLock(it)) },
         onBack = onBack,
         versionName = versionName,
     )

@@ -78,6 +78,7 @@ fun NotesListScreen(
     onDeleteFolder: () -> Unit,
     onDeleteNote: (Note) -> Unit,
     onTogglePin: (Note) -> Unit,
+    onToggleLock: (Note) -> Unit = {},
 ) {
     val strings = LocalStrings.current
     val colors = LocalMaroColors.current
@@ -114,11 +115,11 @@ fun NotesListScreen(
             if (pinned.isNotEmpty()) {
                 item { PinnedHeader(strings.pinned) }
                 items(pinned, key = { it.id }) { note ->
-                    NoteRowItem(note, onOpenNote, onDeleteNote, onTogglePin)
+                    NoteRowItem(note, onOpenNote, onDeleteNote, onTogglePin, onToggleLock)
                 }
             }
             items(others, key = { it.id }) { note ->
-                NoteRowItem(note, onOpenNote, onDeleteNote, onTogglePin)
+                NoteRowItem(note, onOpenNote, onDeleteNote, onTogglePin, onToggleLock)
             }
             if (notes.isEmpty()) {
                 item { EmptyState(strings.emptyNotes, strings.emptyNotesHint) }
@@ -199,6 +200,7 @@ private fun NoteRowItem(
     onOpenNote: (String) -> Unit,
     onDeleteNote: (Note) -> Unit,
     onTogglePin: (Note) -> Unit,
+    onToggleLock: (Note) -> Unit = {},
 ) {
     val colors = LocalMaroColors.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -255,7 +257,17 @@ private fun NoteRowItem(
                         )
                     }
                     Spacer(Modifier.height(2.dp))
-                    Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (note.locked) {
+                            Icon(Icons.Lock, contentDescription = null, tint = colors.secondaryLabel, modifier = Modifier.size(11.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = LocalStrings.current.lockedNote,
+                                style = MaroText.rowSubtitle,
+                                color = colors.secondaryLabel,
+                                maxLines = 1,
+                            )
+                        } else {
                         Text(
                             text = formatListDate(note.updatedAt),
                             style = MaroText.rowSubtitle,
@@ -272,8 +284,9 @@ private fun NoteRowItem(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        }
                     }
-                    if (note.tags.isNotEmpty()) {
+                    if (note.tags.isNotEmpty() && !note.locked) {
                         Spacer(Modifier.height(3.dp))
                         Text(
                             text = note.tags.joinToString("  ") { "#$it" },
@@ -290,6 +303,15 @@ private fun NoteRowItem(
                 DropdownMenuItem(
                     text = { Text(if (note.pinned) "Unpin" else "Pin", style = MaroText.button) },
                     onClick = { menuOpen = false; onTogglePin(note) },
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = if (note.locked) LocalStrings.current.removeLock else LocalStrings.current.lockNote,
+                            style = MaroText.button,
+                        )
+                    },
+                    onClick = { menuOpen = false; onToggleLock(note) },
                 )
                 DropdownMenuItem(
                     text = { Text("Delete", style = MaroText.button, color = colors.destructive) },
