@@ -13,6 +13,8 @@ import maro.notes.data.Note
 data class NotesUiState(
     val folderName: String = "",
     val notes: List<Note> = emptyList(),
+    /** True for a smart folder, whose notes come from a saved query. */
+    val smart: Boolean = false,
     val loading: Boolean = true,
 )
 
@@ -33,11 +35,24 @@ class NotesViewModel(private val folderId: String) : ViewModel() {
 
     val state: StateFlow<NotesUiState> = Graph.repo.data
         .map { data ->
-            NotesUiState(
-                folderName = data.folders.firstOrNull { it.id == folderId }?.name.orEmpty(),
-                notes = data.notes
+            val folder = data.folders.firstOrNull { it.id == folderId }
+            val query = folder?.query
+            val notes = if (folder != null && folder.smart && query != null) {
+                data.notes
+                    .filter { !it.trashed }
+                    .filter { note -> query.tag == null || note.tags.any { it.equals(query.tag, ignoreCase = true) } }
+                    .filter { note -> !query.pinnedOnly || note.pinned }
+                    .filter { note -> !query.lockedOnly || note.locked }
+                    .sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt })
+            } else {
+                data.notes
                     .filter { it.folderId == folderId && !it.trashed }
-                    .sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt }),
+                    .sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt })
+            }
+            NotesUiState(
+                folderName = folder?.name.orEmpty(),
+                notes = notes,
+                smart = folder?.smart == true,
                 loading = false,
             )
         }

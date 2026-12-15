@@ -248,6 +248,25 @@ object Icons {
             }
         }.build()
     }
+    val Tag: ImageVector by lazy {
+        ImageVector.Builder("tag", 24.dp, 24.dp, 24f, 24f).apply {
+            path(fill = SolidColor(Color.Black), stroke = null) {
+                moveTo(11.6f, 2.6f)
+                lineTo(21.0f, 12.0f)
+                lineTo(12.0f, 21.0f)
+                lineTo(2.6f, 11.6f)
+                lineTo(2.6f, 2.6f)
+                close()
+                moveTo(7.0f, 7.0f)
+                curveTo(7.55f, 7f, 8.0f, 7.45f, 8.0f, 8f)
+                curveTo(8.0f, 8.55f, 7.55f, 9f, 7.0f, 9f)
+                curveTo(6.45f, 9f, 6.0f, 8.55f, 6.0f, 8f)
+                curveTo(6.0f, 7.45f, 6.45f, 7f, 7.0f, 7f)
+                close()
+            }
+        }.build()
+    }
+
     val Note: ImageVector by lazy {
         ImageVector.Builder("Note", 24.dp, 24.dp, 24f, 24f).apply {
             path(fill = SolidColor(Color.Black)) {

@@ -19,6 +19,8 @@ import maro.notes.feature.editor.EditorScreen
 import maro.notes.feature.folders.FolderRowUi
 import maro.notes.feature.folders.FoldersScreen
 import maro.notes.feature.notes.NotesListScreen
+import maro.notes.feature.search.SearchScreen
+import maro.notes.feature.search.SearchUiState
 import maro.notes.feature.settings.SettingsScreen
 import maro.notes.feature.trash.TrashScreen
 import maro.notes.ui.theme.MaroTheme
@@ -232,5 +234,74 @@ class ScreenshotTest {
         repo().saveNote(note)
         set(false) { EditorScreen(noteId = note.id, backLabel = "Notes", onBack = {}) }
         capture("12_table_light")
+    }
+
+    @Test
+    fun searchLight() {
+        val folder = repo().data.value.folders.first()
+        repo().createNote(folder.id).copy(
+            blocks = listOf(
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.TITLE, text = "Study plan"),
+                maro.notes.data.ParagraphBlock(
+                    style = maro.notes.data.ParagraphStyle.BODY,
+                    text = "Study every morning before the study group meets. #study",
+                ),
+            ),
+        ).let { repo().saveNote(it) }
+        repo().createNote(folder.id).copy(
+            blocks = listOf(
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.TITLE, text = "Reading list"),
+                maro.notes.data.ParagraphBlock(
+                    style = maro.notes.data.ParagraphStyle.BODY,
+                    text = "Finish the study notes for chapter four, then start the summary. #study #books",
+                ),
+            ),
+        ).let { repo().saveNote(it) }
+        val data = repo().data.value
+        val query = "study"
+        set(false) {
+            SearchScreen(
+                state = SearchUiState(
+                    query = query,
+                    results = data.notes.filter { !it.trashed && it.plainText.contains(query, true) }
+                        .sortedByDescending { it.updatedAt },
+                    tags = data.notes.flatMap { it.tags }.distinct(),
+                    loading = false,
+                ),
+                onQueryChange = {}, onOpenNote = {}, onTag = {}, onClose = {},
+            )
+        }
+        capture("13_search_light")
+    }
+
+    @Test
+    fun smartFoldersLight() {
+        val folder = repo().data.value.folders.first()
+        repo().createNote(folder.id).copy(
+            blocks = listOf(
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.TITLE, text = "Chemistry notes"),
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.BODY, text = "Titration curves. #study"),
+            ),
+        ).let { repo().saveNote(it) }
+        repo().createSmartFolder("Study", maro.notes.data.SmartQuery(tag = "study"))
+        val data = repo().data.value
+        set(false) {
+            FoldersScreen(
+                folders = data.folders.filterNot { it.smart }.map { f ->
+                    FolderRowUi(f.id, f.name, data.notes.count { it.folderId == f.id && !it.trashed })
+                },
+                smartFolders = data.folders.filter { it.smart }.map { f ->
+                    FolderRowUi(
+                        id = f.id,
+                        name = f.name,
+                        noteCount = data.notes.count { n -> n.tags.any { it.equals(f.query?.tag, true) } },
+                        smart = true,
+                        subtitle = f.query?.tag?.let { "#$it" },
+                    )
+                },
+                onOpenFolder = {}, onNewFolder = {}, onNewNote = {}, onSearch = {}, onSettings = {}, onRecentlyDeleted = {},
+            )
+        }
+        capture("14_smart_folders_light")
     }
 }

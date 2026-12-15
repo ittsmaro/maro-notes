@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 fun FoldersRoute(
     onOpenFolder: (String) -> Unit,
     onNewNote: (String) -> Unit,
+    onNewSmartFolder: () -> Unit = {},
     onSearch: () -> Unit,
     onSettings: () -> Unit,
     onRecentlyDeleted: () -> Unit,
@@ -21,7 +22,9 @@ fun FoldersRoute(
     val state by viewModel.state.collectAsState()
     FoldersScreen(
         folders = state.folders,
+        smartFolders = state.smartFolders,
         onOpenFolder = onOpenFolder,
+        onNewSmartFolder = onNewSmartFolder,
         onNewFolder = { viewModel.onEvent(FoldersUiEvent.CreateFolder("New Folder")) },
         onNewNote = {
             val first = state.folders.firstOrNull()

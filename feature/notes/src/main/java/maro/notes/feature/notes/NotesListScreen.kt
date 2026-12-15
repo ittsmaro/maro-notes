@@ -273,6 +273,16 @@ private fun NoteRowItem(
                             )
                         }
                     }
+                    if (note.tags.isNotEmpty()) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = note.tags.joinToString("  ") { "#$it" },
+                            style = MaroText.footnote,
+                            color = colors.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 RowDivider(startIndent = 24)
             }

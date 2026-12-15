@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
 import maro.notes.data.Graph
+import maro.notes.data.SmartQuery
 import maro.notes.data.ThemeMode
 import maro.notes.ui.Lang
 import maro.notes.ui.LocalStrings
@@ -66,6 +70,7 @@ import maro.notes.ui.Strings
 import maro.notes.feature.editor.EditorScreen
 import maro.notes.feature.folders.FoldersRoute
 import maro.notes.feature.notes.NotesRoute
+import maro.notes.feature.search.SearchRoute
 import maro.notes.feature.settings.SettingsRoute
 import maro.notes.feature.trash.TrashRoute
 import maro.notes.ui.theme.LocalMaroColors
@@ -75,6 +80,7 @@ sealed interface Route {
     data object Folders : Route
     data class NotesList(val folderId: String) : Route
     data class Editor(val noteId: String) : Route
+    data object Search : Route
     data object Settings : Route
     data object Trash : Route
 }
@@ -82,6 +88,7 @@ sealed interface Route {
 private fun depth(route: Route): Int = when (route) {
     Route.Folders -> 0
     is Route.NotesList -> 1
+    Route.Search -> 1
     Route.Settings -> 1
     Route.Trash -> 1
     is Route.Editor -> 2
@@ -107,6 +114,7 @@ fun MaroApp() {
         val scope = rememberCoroutineScope()
         var stack by remember { mutableStateOf(listOf<Route>(Route.Folders)) }
         var showNewFolder by remember { mutableStateOf(false) }
+        var showNewSmartFolder by remember { mutableStateOf(false) }
         var renameFolderId by remember { mutableStateOf<String?>(null) }
         var deleteFolderId by remember { mutableStateOf<String?>(null) }
         val view = LocalView.current
@@ -233,7 +241,8 @@ fun MaroApp() {
                                 val note = repo.createNote(folderId)
                                 push(Route.Editor(note.id))
                             },
-                            onSearch = { },
+                            onNewSmartFolder = { showNewSmartFolder = true },
+                            onSearch = { push(Route.Search) },
                             onSettings = { push(Route.Settings) },
                             onRecentlyDeleted = { push(Route.Trash) },
                         )
@@ -245,7 +254,7 @@ fun MaroApp() {
                                 push(Route.Editor(note.id))
                             },
                             onBack = { pop() },
-                            onSearch = { },
+                            onSearch = { push(Route.Search) },
                             onRename = { renameFolderId = route.folderId },
                             onDeleteFolder = { deleteFolderId = route.folderId },
                             onNoteTrashed = { note ->
@@ -268,6 +277,10 @@ fun MaroApp() {
                                 onBack = { pop() },
                             )
                         }
+                        Route.Search -> SearchRoute(
+                            onOpenNote = { push(Route.Editor(it)) },
+                            onClose = { pop() },
+                        )
                         Route.Settings -> SettingsRoute(
                             versionName = BuildConfig.VERSION_NAME,
                             onBack = { pop() },
@@ -292,6 +305,18 @@ fun MaroApp() {
                 onConfirm = { name ->
                     showNewFolder = false
                     repo.createFolder(name)
+                },
+            )
+        }
+        if (showNewSmartFolder) {
+            SmartFolderDialog(
+                onDismiss = { showNewSmartFolder = false },
+                onCreate = { name, tag, pinnedOnly ->
+                    showNewSmartFolder = false
+                    repo.createSmartFolder(
+                        name,
+                        SmartQuery(tag = tag.trim().removePrefix("#").ifBlank { null }, pinnedOnly = pinnedOnly),
+                    )
                 },
             )
         }
@@ -331,6 +356,64 @@ fun MaroApp() {
             )
         }
     }
+}
+
+@Composable
+private fun SmartFolderDialog(
+    onDismiss: () -> Unit,
+    onCreate: (name: String, tag: String, pinnedOnly: Boolean) -> Unit,
+) {
+    val colors = LocalMaroColors.current
+    val strings = LocalStrings.current
+    var name by remember { mutableStateOf("") }
+    var tag by remember { mutableStateOf("") }
+    var pinnedOnly by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.card,
+        shape = RoundedCornerShape(14.dp),
+        title = { Text(strings.newSmartFolder, style = MaroText.rowTitle, color = colors.label) },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                Text(strings.smartFolderHint, style = MaroText.footnote, color = colors.secondaryLabel)
+                androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(strings.folderName) },
+                    shape = RoundedCornerShape(10.dp),
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = tag,
+                    onValueChange = { tag = it },
+                    singleLine = true,
+                    label = { Text(strings.tagName) },
+                    shape = RoundedCornerShape(10.dp),
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { pinnedOnly = !pinnedOnly },
+                ) {
+                    androidx.compose.material3.Checkbox(checked = pinnedOnly, onCheckedChange = { pinnedOnly = it })
+                    Text(strings.onlyPinned, style = MaroText.rowSubtitle, color = colors.label)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onCreate(name, tag, pinnedOnly) },
+                enabled = name.isNotBlank() || tag.isNotBlank(),
+            ) { Text(strings.save, color = colors.accent) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(strings.cancel, color = colors.accent) }
+        },
+    )
 }
 
 @Composable

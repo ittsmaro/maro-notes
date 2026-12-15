@@ -6,12 +6,23 @@ import java.util.UUID
 
 fun newId(): String = UUID.randomUUID().toString()
 
+/** A saved filter that a smart folder applies to every note. */
+@Serializable
+data class SmartQuery(
+    val tag: String? = null,
+    val pinnedOnly: Boolean = false,
+    val lockedOnly: Boolean = false,
+)
+
 @Serializable
 data class Folder(
     val id: String = newId(),
     val name: String,
     val createdAt: Long = System.currentTimeMillis(),
     val system: Boolean = false,
+    /** True when this folder shows the result of [query] instead of its own notes. */
+    val smart: Boolean = false,
+    val query: SmartQuery? = null,
 )
 
 @Serializable
@@ -61,6 +72,13 @@ data class Note(
                 }
             }.replace('\n', ' ').trim()
             return body
+        }
+
+    /** Tags written as #tag anywhere in the note. */
+    val computedTags: List<String>
+        get() {
+            val found = Regex("#([\\p{L}0-9_]+)").findAll(plainText).map { it.groupValues[1].lowercase() }
+            return found.distinct().toList()
         }
 
     val isEmpty: Boolean

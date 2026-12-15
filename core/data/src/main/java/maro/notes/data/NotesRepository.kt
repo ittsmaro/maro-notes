@@ -105,22 +105,59 @@ class NotesRepository(context: Context) {
 
     fun note(id: String): Note? = _data.value.notes.firstOrNull { it.id == id }
 
-    fun notesIn(folderId: String): List<Note> = _data.value.notes
-        .filter { it.folderId == folderId && !it.trashed }
+    fun notesIn(folderId: String): List<Note> {
+        val folder = folder(folderId)
+        if (folder != null && folder.smart) return notesMatching(folder.query ?: SmartQuery())
+        return _data.value.notes
+            .filter { it.folderId == folderId && !it.trashed }
+            .sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt })
+    }
+
+    /** Notes that satisfy a saved smart-folder query. */
+    fun notesMatching(query: SmartQuery): List<Note> = _data.value.notes
+        .filter { !it.trashed }
+        .filter { note -> query.tag == null || note.tags.any { it.equals(query.tag, ignoreCase = true) } }
+        .filter { note -> !query.pinnedOnly || note.pinned }
+        .filter { note -> !query.lockedOnly || note.locked }
         .sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt })
+
+    /** Case-insensitive search over titles and body text, newest first. */
+    fun search(text: String): List<Note> {
+        val needle = text.trim()
+        if (needle.isEmpty()) return emptyList()
+        return _data.value.notes
+            .filter { !it.trashed }
+            .filter { it.title.contains(needle, ignoreCase = true) || it.plainText.contains(needle, ignoreCase = true) }
+            .sortedByDescending { it.updatedAt }
+    }
+
+    /** Every tag in use, most used first. */
+    fun allTags(): List<String> = _data.value.notes
+        .filter { !it.trashed }
+        .flatMap { it.tags }
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .sortedByDescending { it.value }
+        .map { it.key }
+
+    fun createSmartFolder(name: String, query: SmartQuery): Folder {
+        val folder = Folder(name = name.ifBlank { "Smart Folder" }, smart = true, query = query)
+        update { it.copy(folders = it.folders + folder) }
+        return folder
+    }
 
     fun allNotes(): List<Note> = _data.value.notes.filter { !it.trashed }
 
     fun createNote(folderId: String): Note {
-        val note = newNote(folderId)
+        val note = newNote(folderId).let { it.copy(tags = it.computedTags) }
         update { it.copy(notes = it.notes + note) }
         return note
     }
 
     fun saveNote(note: Note) {
-        update { d ->
-            d.copy(notes = d.notes.map { if (it.id == note.id) note.copy(updatedAt = System.currentTimeMillis()) else it })
-        }
+        val stamped = note.copy(updatedAt = System.currentTimeMillis()).let { it.copy(tags = it.computedTags) }
+        update { d -> d.copy(notes = d.notes.map { if (it.id == stamped.id) stamped else it }) }
     }
 
     fun setPinned(id: String, pinned: Boolean) {

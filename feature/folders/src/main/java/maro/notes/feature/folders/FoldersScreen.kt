@@ -49,6 +49,7 @@ import maro.notes.ui.components.LargeTitle
 import maro.notes.ui.components.RoundButton
 import maro.notes.ui.components.RowDivider
 import maro.notes.ui.components.SearchPill
+import maro.notes.ui.components.SectionHeader
 import maro.notes.ui.components.TopBar
 import maro.notes.ui.components.pressable
 import maro.notes.ui.theme.Dimens
@@ -58,8 +59,10 @@ import maro.notes.ui.theme.squircle
 @Composable
 fun FoldersScreen(
     folders: List<FolderRowUi>,
+    smartFolders: List<FolderRowUi> = emptyList(),
     onOpenFolder: (String) -> Unit,
     onNewFolder: () -> Unit,
+    onNewSmartFolder: () -> Unit = {},
     onNewNote: () -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
@@ -109,6 +112,22 @@ fun FoldersScreen(
                     }
                 }
             }
+            if (smartFolders.isNotEmpty()) {
+                item { SectionHeader(strings.smartFolders) }
+                item {
+                    InsetGroup {
+                        smartFolders.forEachIndexed { index, folder ->
+                            SmartFolderRow(
+                                name = folder.name,
+                                subtitle = folder.subtitle,
+                                count = strings.noteCount(folder.noteCount),
+                                onClick = { onOpenFolder(folder.id) },
+                            )
+                            if (index != smartFolders.lastIndex) RowDivider(startIndent = 44)
+                        }
+                    }
+                }
+            }
             item {
                 Spacer(Modifier.height(22.dp))
                 InsetGroup {
@@ -144,6 +163,10 @@ fun FoldersScreen(
                             DropdownMenuItem(
                                 text = { Text(strings.newFolder, style = MaroText.button) },
                                 onClick = { menuOpen = false; onNewFolder() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(strings.newSmartFolder, style = MaroText.button) },
+                                onClick = { menuOpen = false; onNewSmartFolder() },
                             )
                             DropdownMenuItem(
                                 text = { Text(strings.recentlyDeleted, style = MaroText.button) },
@@ -190,6 +213,30 @@ private fun FolderRow(name: String, count: String, onClick: () -> Unit) {
         FolderGlyph(size = 26)
         Spacer(Modifier.width(13.dp))
         Text(name, style = MaroText.rowTitle, color = colors.label, modifier = Modifier.weight(1f))
+        Text(count, style = MaroText.rowSubtitle, color = colors.secondaryLabel)
+        Spacer(Modifier.width(6.dp))
+        Icon(Icons.ChevronRight, contentDescription = null, tint = colors.tertiaryLabel, modifier = Modifier.size(16.dp))
+    }
+}
+
+@Composable
+private fun SmartFolderRow(name: String, subtitle: String?, count: String, onClick: () -> Unit) {
+    val colors = LocalMaroColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Tag, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(15.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaroText.rowTitle, color = colors.label, maxLines = 1)
+            if (subtitle != null) {
+                Text(subtitle, style = MaroText.footnote, color = colors.secondaryLabel, maxLines = 1)
+            }
+        }
         Text(count, style = MaroText.rowSubtitle, color = colors.secondaryLabel)
         Spacer(Modifier.width(6.dp))
         Icon(Icons.ChevronRight, contentDescription = null, tint = colors.tertiaryLabel, modifier = Modifier.size(16.dp))
