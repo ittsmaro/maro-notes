@@ -1,4 +1,4 @@
-package maro.notes.ui.screens
+package maro.notes.feature.notes
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState

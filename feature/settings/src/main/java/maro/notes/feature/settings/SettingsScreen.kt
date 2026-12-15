@@ -1,4 +1,4 @@
-package maro.notes.ui.screens
+package maro.notes.feature.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

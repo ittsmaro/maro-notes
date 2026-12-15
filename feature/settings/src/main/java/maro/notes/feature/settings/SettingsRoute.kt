@@ -1,0 +1,27 @@
+package maro.notes.feature.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+/**
+ * Entry point for the settings destination.
+ *
+ * @param versionName shown in the About card
+ * @param onBack pops back to the folders screen
+ */
+@Composable
+fun SettingsRoute(versionName: String, onBack: () -> Unit) {
+    val viewModel: SettingsViewModel = viewModel()
+    val themeMode by viewModel.themeMode.collectAsState()
+    val accentId by viewModel.accent.collectAsState()
+    SettingsScreen(
+        themeMode = themeMode,
+        accentId = accentId,
+        onThemeMode = { viewModel.onEvent(SettingsUiEvent.SetTheme(it)) },
+        onAccent = { viewModel.onEvent(SettingsUiEvent.SetAccent(it)) },
+        onBack = onBack,
+        versionName = versionName,
+    )
+}

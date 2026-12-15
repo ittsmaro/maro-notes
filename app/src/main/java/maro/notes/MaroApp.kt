@@ -63,11 +63,11 @@ import maro.notes.ui.Lang
 import maro.notes.ui.LocalStrings
 import maro.notes.ui.theme.MaroText
 import maro.notes.ui.Strings
-import maro.notes.ui.screens.EditorScreen
-import maro.notes.ui.screens.FoldersScreen
-import maro.notes.ui.screens.NotesListScreen
-import maro.notes.ui.screens.SettingsScreen
-import maro.notes.ui.screens.TrashScreen
+import maro.notes.feature.editor.EditorScreen
+import maro.notes.feature.folders.FoldersRoute
+import maro.notes.feature.notes.NotesRoute
+import maro.notes.feature.settings.SettingsRoute
+import maro.notes.feature.trash.TrashRoute
 import maro.notes.ui.theme.LocalMaroColors
 import maro.notes.ui.theme.MaroTheme
 
@@ -141,17 +141,12 @@ fun MaroApp() {
                             .graphicsLayer { translationX = -screenWidthPx * 0.28f * (dragX / screenWidthPx) },
                     ) {
                         when (previousRoute) {
-                            Route.Folders -> FoldersScreen(
-                                folders = data.folders,
-                                countFor = { id -> data.notes.count { it.folderId == id && !it.trashed } },
-                                onOpenFolder = {}, onNewFolder = {}, onNewNote = {}, onSearch = {}, onSettings = {}, onRecentlyDeleted = {},
+                            Route.Folders -> FoldersRoute(
+                                onOpenFolder = {}, onNewNote = {}, onSearch = {}, onSettings = {}, onRecentlyDeleted = {},
                             )
-                            is Route.NotesList -> NotesListScreen(
-                                title = data.folders.firstOrNull { it.id == previousRoute.folderId }?.name ?: strings.notes,
-                                notes = data.notes.filter { it.folderId == previousRoute.folderId && !it.trashed }
-                                    .sortedWith(compareByDescending<maro.notes.data.Note> { it.pinned }.thenByDescending { it.updatedAt }),
+                            is Route.NotesList -> NotesRoute(
+                                folderId = previousRoute.folderId,
                                 onOpenNote = {}, onNewNote = {}, onBack = {}, onSearch = {}, onRename = {}, onDeleteFolder = {},
-                                onDeleteNote = {}, onTogglePin = {},
                             )
                             else -> Box(Modifier.fillMaxSize().background(colors.background))
                         }
@@ -232,49 +227,38 @@ fun MaroApp() {
                     label = "navigation",
                 ) { route ->
                     when (route) {
-                        Route.Folders -> FoldersScreen(
-                            folders = data.folders,
-                            countFor = { id -> data.notes.count { it.folderId == id && !it.trashed } },
+                        Route.Folders -> FoldersRoute(
                             onOpenFolder = { push(Route.NotesList(it)) },
-                            onNewFolder = { showNewFolder = true },
-                            onNewNote = {
-                                val folder = data.folders.firstOrNull() ?: repo.createFolder("Notes")
-                                val note = repo.createNote(folder.id)
+                            onNewNote = { folderId ->
+                                val note = repo.createNote(folderId)
                                 push(Route.Editor(note.id))
                             },
                             onSearch = { },
                             onSettings = { push(Route.Settings) },
                             onRecentlyDeleted = { push(Route.Trash) },
                         )
-                        is Route.NotesList -> {
-                            val folder = data.folders.firstOrNull { it.id == route.folderId }
-                            NotesListScreen(
-                                title = folder?.name ?: strings.notes,
-                                notes = data.notes.filter { it.folderId == route.folderId && !it.trashed }
-                                    .sortedWith(compareByDescending<maro.notes.data.Note> { it.pinned }.thenByDescending { it.updatedAt }),
-                                onOpenNote = { push(Route.Editor(it)) },
-                                onNewNote = {
-                                    val note = repo.createNote(route.folderId)
-                                    push(Route.Editor(note.id))
-                                },
-                                onBack = { pop() },
-                                onSearch = { },
-                                onRename = { renameFolderId = route.folderId },
-                                onDeleteFolder = { deleteFolderId = route.folderId },
-                                onDeleteNote = { note ->
-                                    repo.trashNote(note.id)
-                                    scope.launch {
-                                        val result = snackbar.showSnackbar(
-                                            message = strings.deleted,
-                                            actionLabel = strings.undo,
-                                            duration = androidx.compose.material3.SnackbarDuration.Short,
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) repo.restoreNote(note.id)
-                                    }
-                                },
-                                onTogglePin = { note -> repo.setPinned(note.id, !note.pinned) },
-                            )
-                        }
+                        is Route.NotesList -> NotesRoute(
+                            folderId = route.folderId,
+                            onOpenNote = { push(Route.Editor(it)) },
+                            onNewNote = {
+                                val note = repo.createNote(route.folderId)
+                                push(Route.Editor(note.id))
+                            },
+                            onBack = { pop() },
+                            onSearch = { },
+                            onRename = { renameFolderId = route.folderId },
+                            onDeleteFolder = { deleteFolderId = route.folderId },
+                            onNoteTrashed = { note ->
+                                scope.launch {
+                                    val result = snackbar.showSnackbar(
+                                        message = strings.deleted,
+                                        actionLabel = strings.undo,
+                                        duration = androidx.compose.material3.SnackbarDuration.Short,
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) repo.restoreNote(note.id)
+                                }
+                            },
+                        )
                         is Route.Editor -> {
                             val note = data.notes.firstOrNull { it.id == route.noteId }
                             val folderName = note?.let { n -> data.folders.firstOrNull { it.id == n.folderId }?.name } ?: strings.notes
@@ -284,20 +268,11 @@ fun MaroApp() {
                                 onBack = { pop() },
                             )
                         }
-                        Route.Settings -> SettingsScreen(
-                            themeMode = themeMode,
-                            accentId = accentId,
-                            onThemeMode = { settings.setTheme(it) },
-                            onAccent = { settings.setAccent(it) },
-                            onBack = { pop() },
+                        Route.Settings -> SettingsRoute(
                             versionName = BuildConfig.VERSION_NAME,
-                        )
-                        Route.Trash -> TrashScreen(
-                            notes = data.notes.filter { it.trashed }.sortedByDescending { it.deletedAt ?: it.updatedAt },
-                            onRestore = { repo.restoreNote(it.id) },
-                            onDeleteForever = { repo.deleteForever(it.id) },
                             onBack = { pop() },
                         )
+                        Route.Trash -> TrashRoute(onBack = { pop() })
                     }
                 }
                 }

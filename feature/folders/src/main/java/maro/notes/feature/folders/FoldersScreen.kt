@@ -1,4 +1,4 @@
-package maro.notes.ui.screens
+package maro.notes.feature.folders
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -39,7 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import maro.notes.data.Folder
 import maro.notes.ui.LocalStrings
 import maro.notes.ui.theme.MaroText
 import maro.notes.ui.components.FolderGlyph
@@ -58,8 +57,7 @@ import maro.notes.ui.theme.squircle
 
 @Composable
 fun FoldersScreen(
-    folders: List<Folder>,
-    countFor: (String) -> Int,
+    folders: List<FolderRowUi>,
     onOpenFolder: (String) -> Unit,
     onNewFolder: () -> Unit,
     onNewNote: () -> Unit,
@@ -104,7 +102,7 @@ fun FoldersScreen(
                     folders.forEachIndexed { index, folder ->
                         FolderRow(
                             name = folder.name,
-                            count = strings.noteCount(countFor(folder.id)),
+                            count = strings.noteCount(folder.noteCount),
                             onClick = { onOpenFolder(folder.id) },
                         )
                         if (index != folders.lastIndex) RowDivider(startIndent = 44)

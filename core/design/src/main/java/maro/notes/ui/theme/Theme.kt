@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.Typography
-import maro.notes.R
+import maro.notes.design.R
 
 data class AccentColor(
     val id: String,

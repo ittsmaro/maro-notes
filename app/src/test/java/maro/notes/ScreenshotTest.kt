@@ -15,11 +15,12 @@ import maro.notes.data.ThemeMode
 import maro.notes.ui.Lang
 import maro.notes.ui.LocalStrings
 import maro.notes.ui.Strings
-import maro.notes.ui.screens.EditorScreen
-import maro.notes.ui.screens.FoldersScreen
-import maro.notes.ui.screens.NotesListScreen
-import maro.notes.ui.screens.SettingsScreen
-import maro.notes.ui.screens.TrashScreen
+import maro.notes.feature.editor.EditorScreen
+import maro.notes.feature.folders.FolderRowUi
+import maro.notes.feature.folders.FoldersScreen
+import maro.notes.feature.notes.NotesListScreen
+import maro.notes.feature.settings.SettingsScreen
+import maro.notes.feature.trash.TrashScreen
 import maro.notes.ui.theme.MaroTheme
 import org.junit.Rule
 import org.junit.Test
@@ -81,8 +82,9 @@ class ScreenshotTest {
         val data = repo().data.value
         set(false) {
             FoldersScreen(
-                folders = data.folders,
-                countFor = { id -> data.notes.count { it.folderId == id && !it.trashed } },
+                folders = data.folders.map { f ->
+                    FolderRowUi(f.id, f.name, data.notes.count { it.folderId == f.id && !it.trashed })
+                },
                 onOpenFolder = {}, onNewFolder = {}, onNewNote = {}, onSearch = {}, onSettings = {}, onRecentlyDeleted = {},
             )
         }
@@ -94,8 +96,9 @@ class ScreenshotTest {
         val data = repo().data.value
         set(true) {
             FoldersScreen(
-                folders = data.folders,
-                countFor = { id -> data.notes.count { it.folderId == id && !it.trashed } },
+                folders = data.folders.map { f ->
+                    FolderRowUi(f.id, f.name, data.notes.count { it.folderId == f.id && !it.trashed })
+                },
                 onOpenFolder = {}, onNewFolder = {}, onNewNote = {}, onSearch = {}, onSettings = {}, onRecentlyDeleted = {},
             )
         }
@@ -196,8 +199,7 @@ class ScreenshotTest {
             FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         }
         val folder = repo().data.value.folders.first()
-        val note = maro.notes.data.Note(
-            folderId = folder.id,
+        val note = repo().createNote(folder.id).copy(
             blocks = listOf(
                 maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.TITLE, text = "Notes from the trip"),
                 maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.BODY, text = "The light at the station was worth the wait."),
@@ -207,5 +209,28 @@ class ScreenshotTest {
         repo().saveNote(note)
         set(false) { EditorScreen(noteId = note.id, backLabel = "Notes", onBack = {}) }
         capture("11_image_light")
+    }
+
+    @Test
+    fun tableLight() {
+        val folder = repo().data.value.folders.first()
+        val note = repo().createNote(folder.id).copy(
+            blocks = listOf(
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.TITLE, text = "Term plan"),
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.BODY, text = "Two weeks, three subjects, one table."),
+                maro.notes.data.TableBlock(
+                    rows = listOf(
+                        listOf("Subject", "Pages", "Due"),
+                        listOf("Syntax", "40", "Sunday"),
+                        listOf("Hadith", "25", "Tuesday"),
+                        listOf("Translation", "12", "Thursday"),
+                    ),
+                ),
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.BODY, text = "Review every night before bed."),
+            ),
+        )
+        repo().saveNote(note)
+        set(false) { EditorScreen(noteId = note.id, backLabel = "Notes", onBack = {}) }
+        capture("12_table_light")
     }
 }

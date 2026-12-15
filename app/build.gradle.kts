@@ -14,8 +14,8 @@ android {
         applicationId = "maro.notes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.2.2"
+        versionCode = 9
+        versionName = "1.4.0"
         vectorDrawables { useSupportLibrary = true }
     }
     signingConfigs {
@@ -58,6 +58,13 @@ android {
 
 dependencies {
     implementation(project(":core:data"))
+    implementation(project(":core:design"))
+    implementation(project(":core:common"))
+    implementation(project(":feature:folders"))
+    implementation(project(":feature:editor"))
+    implementation(project(":feature:notes"))
+    implementation(project(":feature:settings"))
+    implementation(project(":feature:trash"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
