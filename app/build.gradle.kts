@@ -15,8 +15,8 @@ android {
         applicationId = "maro.notes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.1.2"
         vectorDrawables { useSupportLibrary = true }
     }
     signingConfigs {
@@ -38,8 +38,8 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (System.getenv("MARO_KEYSTORE") != null || rootProject.file("keystore.properties").exists())
                 signingConfigs.getByName("release") else signingConfigs.getByName("debug")
@@ -53,6 +53,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
     lint { checkReleaseBuilds = false; abortOnError = false }
+    // R8 full mode is the default from AGP 8; keep it explicit for clarity
     testOptions { unitTests { isIncludeAndroidResources = true } }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }

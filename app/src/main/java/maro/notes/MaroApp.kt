@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -102,6 +103,8 @@ fun MaroApp() {
 
         fun push(route: Route) { stack = stack + route }
         fun pop() { if (stack.size > 1) stack = stack.dropLast(1) }
+
+        BackHandler(enabled = stack.size > 1) { pop() }
 
         CompositionLocalProvider(LocalStrings provides strings) {
             Box(Modifier.fillMaxSize().background(colors.background)) {

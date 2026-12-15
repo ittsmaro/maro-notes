@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +49,12 @@ fun TrashScreen(
 ) {
     val strings = LocalStrings.current
     val colors = LocalMaroColors.current
-    Box(Modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+    ) {
         Column(Modifier.fillMaxSize()) {
             TopBar(onBack = onBack, backLabel = strings.folders)
             LazyColumn(contentPadding = PaddingValues(bottom = 60.dp)) {

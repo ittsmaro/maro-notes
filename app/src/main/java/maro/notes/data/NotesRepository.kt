@@ -191,9 +191,14 @@ class NotesRepository(context: Context) {
             blocks = listOf(
                 p(ParagraphStyle.TITLE, "Shopping"),
                 p(ParagraphStyle.BODY, "Saturday, before the market closes."),
-                p(ParagraphStyle.BULLET, "Coffee beans"),
-                p(ParagraphStyle.BULLET, "Olive oil"),
-                p(ParagraphStyle.BULLET, "Notebook and two pens"),
+                ChecklistBlock(
+                    items = listOf(
+                        ChecklistItem(text = "Coffee beans", checked = true),
+                        ChecklistItem(text = "Olive oil"),
+                        ChecklistItem(text = "Notebook and two pens"),
+                    ),
+                ),
+                p(ParagraphStyle.BODY, "Call about the water heater if there is time."),
             ),
         )
         val workNote = Note(

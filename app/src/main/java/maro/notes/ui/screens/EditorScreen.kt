@@ -1,10 +1,16 @@
 package maro.notes.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,11 +23,33 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import maro.notes.data.ChecklistItem
+import maro.notes.util.ImageStore
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -35,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -190,6 +219,102 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
         }
     }
 
+    fun anchorId(): String? = activeId ?: blocks.lastOrNull()?.id
+
+    fun insertBlockAfterAnchor(block: Block) {
+        val anchor = anchorId()
+        val index = blocks.indexOfFirst { it.id == anchor }
+        val at = if (index < 0) blocks.size else index + 1
+        recordUndo(anchor)
+        blocks.add(at, block)
+        persist()
+    }
+
+    fun toggleChecklist() {
+        val anchor = anchorId() ?: return
+        val index = blocks.indexOfFirst { it.id == anchor }
+        if (index < 0) return
+        val block = blocks[index]
+        recordUndo(anchor)
+        when (block) {
+            is ChecklistBlock -> blocks[index] = ParagraphBlock(
+                id = block.id,
+                style = ParagraphStyle.BODY,
+                text = block.items.joinToString("\n") { it.text },
+            )
+            is ParagraphBlock -> blocks[index] = ChecklistBlock(
+                id = block.id,
+                items = listOf(ChecklistItem(text = block.text)),
+            )
+            else -> return
+        }
+        persist()
+    }
+
+    fun setItemText(blockId: String, itemId: String, text: String) {
+        val index = blocks.indexOfFirst { it.id == blockId }
+        if (index < 0) return
+        val block = blocks[index] as? ChecklistBlock ?: return
+        recordUndo(blockId)
+        blocks[index] = block.copy(items = block.items.map { if (it.id == itemId) it.copy(text = text) else it })
+        persist()
+    }
+
+    fun toggleItem(blockId: String, itemId: String) {
+        val index = blocks.indexOfFirst { it.id == blockId }
+        if (index < 0) return
+        val block = blocks[index] as? ChecklistBlock ?: return
+        recordUndo(blockId)
+        blocks[index] = block.copy(items = block.items.map { if (it.id == itemId) it.copy(checked = !it.checked) else it })
+        persist()
+    }
+
+    fun insertItemAfter(blockId: String, itemId: String, text: String) {
+        val index = blocks.indexOfFirst { it.id == blockId }
+        if (index < 0) return
+        val block = blocks[index] as? ChecklistBlock ?: return
+        val position = block.items.indexOfFirst { it.id == itemId }
+        if (position < 0) return
+        val item = ChecklistItem(text = text)
+        recordUndo(blockId)
+        val items = block.items.toMutableList().apply { add(position + 1, item) }
+        blocks[index] = block.copy(items = items)
+        focusId = item.id
+        persist()
+    }
+
+    fun removeItem(blockId: String, itemId: String) {
+        val index = blocks.indexOfFirst { it.id == blockId }
+        if (index < 0) return
+        val block = blocks[index] as? ChecklistBlock ?: return
+        val position = block.items.indexOfFirst { it.id == itemId }
+        if (position < 0) return
+        recordUndo(blockId)
+        if (block.items.size <= 1) {
+            blocks[index] = ParagraphBlock(id = block.id, style = ParagraphStyle.BODY, text = "")
+        } else {
+            val items = block.items.toMutableList().apply { removeAt(position) }
+            blocks[index] = block.copy(items = items)
+            focusId = items[(position - 1).coerceAtLeast(0)].id
+        }
+        persist()
+    }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                val path = ImageStore.import(context, uri)
+                if (path != null) {
+                    withContext(Dispatchers.Main) {
+                        insertBlockAfterAnchor(ImageBlock(path = path))
+                    }
+                }
+            }
+        }
+    }
+
     fun close() {
         persist()
         repo.flush()
@@ -197,7 +322,13 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
         onBack()
     }
 
-    Box(Modifier.fillMaxSize().background(colors.card).imePadding()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(colors.card)
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+            .imePadding(),
+    ) {
         Column(Modifier.fillMaxSize()) {
             TopBar(
                 onBack = { close() },
@@ -242,8 +373,23 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
                             onBackspaceEmpty = { deleteBlock(block.id) },
                             onFocused = { activeId = block.id },
                         )
-                        is ChecklistBlock -> PlaceholderBlock("Checklist")
-                        is ImageBlock -> PlaceholderBlock("Image")
+                        is ChecklistBlock -> ChecklistField(
+                            block = block,
+                            focusRequesters = focusRequesters,
+                            onItemText = { itemId, newText ->
+                                val newline = newText.indexOf('\n')
+                                if (newline >= 0) {
+                                    setItemText(block.id, itemId, newText.substring(0, newline))
+                                    insertItemAfter(block.id, itemId, newText.substring(newline + 1))
+                                } else {
+                                    setItemText(block.id, itemId, newText)
+                                }
+                            },
+                            onToggle = { itemId -> toggleItem(block.id, itemId) },
+                            onBackspaceEmpty = { itemId -> removeItem(block.id, itemId) },
+                            onFocused = { activeId = block.id },
+                        )
+                        is ImageBlock -> ImageField(block = block)
                         is TableBlock -> PlaceholderBlock("Table")
                         is DividerBlock -> PlaceholderBlock("Divider")
                     }
@@ -261,6 +407,11 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
                 AaButton(onClick = {
                     activeId = activeId ?: blocks.lastOrNull()?.id
                     showFormat = true
+                })
+                ToolbarIcon(Icons.Checklist, label = "Checklist", onClick = { toggleChecklist() })
+                ToolbarIcon(Icons.Image, label = "Image", onClick = {
+                    activeId = activeId ?: blocks.lastOrNull()?.id
+                    pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 })
                 Spacer(Modifier.weight(1f))
                 ToolbarIcon(Icons.Undo, label = "Undo", onClick = { undo() }, enabled = undoStack.isNotEmpty())
@@ -290,6 +441,112 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
                     })
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ChecklistField(
+    block: ChecklistBlock,
+    focusRequesters: MutableMap<String, FocusRequester>,
+    onItemText: (String, String) -> Unit,
+    onToggle: (String) -> Unit,
+    onBackspaceEmpty: (String) -> Unit,
+    onFocused: () -> Unit,
+) {
+    val colors = LocalMaroColors.current
+    Column(Modifier.fillMaxWidth()) {
+        block.items.forEach { item ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .pressable(onClick = { onToggle(item.id) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val progress by animateFloatAsState(
+                        targetValue = if (item.checked) 1f else 0f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "check",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(colors.accent.copy(alpha = progress))
+                            .border(
+                                width = 1.5.dp,
+                                color = if (item.checked) colors.accent else colors.tertiaryLabel,
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (progress > 0.05f) {
+                            Icon(
+                                imageVector = Icons.Check,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = progress),
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                    }
+                }
+                BasicTextField(
+                    value = item.text,
+                    onValueChange = { onItemText(item.id, it) },
+                    textStyle = blockStyle(ParagraphStyle.BODY).copy(
+                        color = if (item.checked) colors.secondaryLabel else colors.label,
+                    ),
+                    cursorBrush = SolidColor(colors.accent),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = 5.dp)
+                        .focusRequester(focusRequesters.getOrPut(item.id) { FocusRequester() })
+                        .onFocusChanged { if (it.isFocused) onFocused() }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.Backspace && item.text.isEmpty()) {
+                                onBackspaceEmpty(item.id)
+                                true
+                            } else false
+                        },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImageField(block: ImageBlock) {
+    val colors = LocalMaroColors.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = block.path) {
+        value = withContext(Dispatchers.IO) { ImageStore.decode(block.path) }
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (bitmap != null) 1f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "image",
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.searchFill)
+            .aspectRatio(4f / 3f),
+        contentAlignment = Alignment.Center,
+    ) {
+        val image = bitmap
+        if (image != null) {
+            Image(
+                bitmap = image.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                alpha = alpha,
+            )
         }
     }
 }

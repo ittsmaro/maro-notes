@@ -51,6 +51,18 @@ class ScreenshotTest {
         }
     }
 
+    private fun applySystemInsets() {
+        val view = rule.activity.window.decorView
+        val insets = androidx.core.view.WindowInsetsCompat.Builder()
+            .setInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars(),
+                androidx.core.graphics.Insets.of(0, 72, 0, 48),
+            )
+            .build()
+        androidx.core.view.ViewCompat.dispatchApplyWindowInsets(view, insets)
+        rule.waitForIdle()
+    }
+
     private fun set(dark: Boolean, content: @Composable () -> Unit) {
         rule.setContent {
             MaroTheme(dark = dark, accentId = "yellow") {
@@ -59,6 +71,7 @@ class ScreenshotTest {
                 }
             }
         }
+        applySystemInsets()
     }
 
     private fun repo() = Graph.repo
@@ -149,5 +162,50 @@ class ScreenshotTest {
         val notes = repo().data.value.notes.take(2).map { it.copy(trashed = true) }
         set(false) { TrashScreen(notes = notes, onRestore = {}, onDeleteForever = {}, onBack = {}) }
         capture("08_trash_light")
+    }
+
+    @Test
+    fun checklistLight() {
+        val note = repo().data.value.notes.first { it.title == "Shopping" }
+        set(false) { EditorScreen(noteId = note.id, backLabel = "Notes", onBack = {}) }
+        capture("09_checklist_light")
+    }
+
+    @Test
+    fun checklistDark() {
+        val note = repo().data.value.notes.first { it.title == "Shopping" }
+        set(true) { EditorScreen(noteId = note.id, backLabel = "Notes", onBack = {}) }
+        capture("10_checklist_dark")
+    }
+
+    @Test
+    fun imageBlockLight() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val file = java.io.File(context.filesDir, "test-image.jpg")
+        if (!file.exists()) {
+            val bmp = Bitmap.createBitmap(900, 675, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val paint = android.graphics.Paint()
+            val gradient = android.graphics.LinearGradient(
+                0f, 0f, 900f, 675f,
+                intArrayOf(0xFFFFD60A.toInt(), 0xFFFF9F0A.toInt(), 0xFFFF375F.toInt()),
+                null, android.graphics.Shader.TileMode.CLAMP,
+            )
+            paint.shader = gradient
+            canvas.drawRect(0f, 0f, 900f, 675f, paint)
+            FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        }
+        val folder = repo().data.value.folders.first()
+        val note = maro.notes.data.Note(
+            folderId = folder.id,
+            blocks = listOf(
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.TITLE, text = "Notes from the trip"),
+                maro.notes.data.ParagraphBlock(style = maro.notes.data.ParagraphStyle.BODY, text = "The light at the station was worth the wait."),
+                maro.notes.data.ImageBlock(path = file.absolutePath),
+            ),
+        )
+        repo().saveNote(note)
+        set(false) { EditorScreen(noteId = note.id, backLabel = "Notes", onBack = {}) }
+        capture("11_image_light")
     }
 }
