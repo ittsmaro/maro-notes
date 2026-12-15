@@ -1,5 +1,13 @@
 package maro.notes
 
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.core.app.ActivityOptionsCompat
+import maro.notes.ui.LocalMaroActivityResults
+import maro.notes.ui.MaroActivityResults
+import org.junit.Assert.assertEquals
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -56,10 +64,30 @@ class NavigationTest {
         idle()
     }
 
+    /** Records launches instead of starting an activity, so the picker path runs in the test. */
+    private class RecordingRegistry : ActivityResultRegistry() {
+        val launched = mutableListOf<String>()
+        override fun <I, O> onLaunch(
+            requestCode: Int,
+            contract: ActivityResultContract<I, O>,
+            input: I,
+            options: ActivityOptionsCompat?,
+        ) {
+            launched += contract::class.java.simpleName
+        }
+    }
+
     @Test
     fun everyScreenOpensAndCloses() {
         Graph.init(ApplicationProvider.getApplicationContext())
-        rule.setContent { MaroApp() }
+        val registry = RecordingRegistry()
+        val results = MaroActivityResults(
+            registry.register("pick_image", ActivityResultContracts.PickVisualMedia()) {},
+            registry.register("pick_file", ActivityResultContracts.OpenDocument()) {},
+        )
+        rule.setContent {
+            CompositionLocalProvider(LocalMaroActivityResults provides results) { MaroApp() }
+        }
         idle()
 
         // Folders -> the Notes folder -> a note

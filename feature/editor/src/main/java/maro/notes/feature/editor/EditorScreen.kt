@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import android.graphics.Bitmap
 import android.os.SystemClock
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -55,6 +54,7 @@ import maro.notes.util.ExportLine
 import maro.notes.util.Exporter
 import maro.notes.util.ImageStore
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModel
@@ -98,6 +98,7 @@ import maro.notes.data.ParagraphBlock
 import maro.notes.data.ParagraphStyle
 import maro.notes.data.TableBlock
 import maro.notes.data.newId
+import maro.notes.ui.LocalMaroActivityResults
 import maro.notes.ui.LocalStrings
 import maro.notes.ui.theme.MaroText
 import maro.notes.ui.theme.squircle
@@ -156,7 +157,9 @@ fun EditorScreen(
         if (id != null) focusRequesters[id]?.requestFocus()
     }
 
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val activityResults = LocalMaroActivityResults.current
+
+    fun onImagePicked(uri: android.net.Uri?) {
         if (uri != null) {
             scope.launch(Dispatchers.IO) {
                 val path = runCatching { ImageStore.import(context, uri) }.getOrNull()
@@ -167,7 +170,7 @@ fun EditorScreen(
         }
     }
 
-    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    fun onFilePicked(uri: android.net.Uri?) {
         if (uri != null) {
             scope.launch(Dispatchers.IO) {
                 // Any provider can fail here (revoked permission, dead stream, odd
@@ -185,6 +188,15 @@ fun EditorScreen(
                     }
                 }
             }
+        }
+    }
+
+    DisposableEffect(activityResults) {
+        activityResults?.onImagePicked = { uri -> onImagePicked(uri) }
+        activityResults?.onFilePicked = { uri -> onFilePicked(uri) }
+        onDispose {
+            activityResults?.onImagePicked = null
+            activityResults?.onFilePicked = null
         }
     }
 
@@ -303,7 +315,7 @@ fun EditorScreen(
                             onClick = {
                                 showMore = false
                                 activeId = activeId ?: blocks.lastOrNull()?.id
-                                pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                activityResults?.pickImage?.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             },
                             icon = Icons.Image,
                         )
@@ -312,7 +324,7 @@ fun EditorScreen(
                             onClick = {
                                 showMore = false
                                 activeId = activeId ?: blocks.lastOrNull()?.id
-                                pickFile.launch(arrayOf("*/*"))
+                                activityResults?.pickFile?.launch(arrayOf("*/*"))
                             },
                             icon = Icons.Paperclip,
                         )
@@ -406,8 +418,8 @@ fun EditorScreen(
                     GroupButton(Icons.Checklist, onClick = { vm.toggleChecklist(anchorId()) }, contentDescription = strings.checklist)
                     GroupButton(Icons.Paperclip, onClick = {
                         activeId = activeId ?: blocks.lastOrNull()?.id
-                        pickFile.launch(arrayOf("*/*"))
-                    })
+                        activityResults?.pickFile?.launch(arrayOf("*/*"))
+                    }, contentDescription = strings.attach)
                     GroupButton(label = "Aa", onClick = {
                         activeId = activeId ?: blocks.lastOrNull()?.id
                         showFormat = true

@@ -14,8 +14,8 @@ android {
         applicationId = "maro.notes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "2.0.3"
+        versionCode = 20
+        versionName = "2.0.4"
         vectorDrawables { useSupportLibrary = true }
     }
     signingConfigs {
@@ -69,6 +69,9 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    // 1.3.0+ is required for registerForActivityResult on a FragmentActivity;
+    // older Fragment versions hand Android a request code with bits above 16.
+    implementation(libs.androidx.fragment)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.biometric)
@@ -82,6 +85,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.activity.compose)
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
 }
