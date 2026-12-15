@@ -8,6 +8,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -16,7 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -29,6 +31,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -72,12 +75,15 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
 import maro.notes.data.Graph
+import maro.notes.feature.settings.DiagnosticsScreen
 import maro.notes.data.ParagraphBlock
 import maro.notes.data.ParagraphStyle
 import maro.notes.data.SmartQuery
 import maro.notes.data.ThemeMode
 import maro.notes.ui.Lang
 import maro.notes.ui.LocalStrings
+import maro.notes.ui.theme.ArabicFamily
+import maro.notes.ui.theme.LatinFamily
 import maro.notes.ui.theme.MaroText
 import maro.notes.ui.Strings
 import maro.notes.feature.editor.EditorScreen
@@ -96,6 +102,7 @@ sealed interface Route {
     data object Search : Route
     data object Settings : Route
     data object Trash : Route
+    data object Diagnostics : Route
 }
 
 private fun depth(route: Route): Int = when (route) {
@@ -104,6 +111,7 @@ private fun depth(route: Route): Int = when (route) {
     Route.Search -> 1
     Route.Settings -> 1
     Route.Trash -> 1
+    Route.Diagnostics -> 1
     is Route.Editor -> 2
 }
 
@@ -115,6 +123,8 @@ fun MaroApp(
 ) {
     val settings = Graph.settings
     val repo = Graph.repo
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    var crashText by remember { mutableStateOf(CrashLog.read(appContext)) }
     val themeMode by settings.themeMode.collectAsState()
     val accentId by settings.accent.collectAsState()
     val systemDark = isSystemInDarkTheme()
@@ -134,6 +144,7 @@ fun MaroApp(
             else -> systemArabic
         }
         val strings = remember(arabic) { Strings(if (arabic) Lang.AR else Lang.EN) }
+        MaroText.family = if (arabic) ArabicFamily else LatinFamily
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         var stack by remember { mutableStateOf(listOf<Route>(Route.Folders)) }
@@ -144,6 +155,7 @@ fun MaroApp(
         val activity = context as? FragmentActivity
         val canAuthenticate = remember { activity?.let { Biometric.canAuthenticate(it) } == true }
         val lifecycleOwner = LocalLifecycleOwner.current
+        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
         DisposableEffect(lifecycleOwner, appLockEnabled) {
             val observer = LifecycleEventObserver { _, event ->
@@ -170,6 +182,7 @@ fun MaroApp(
         }
 
         fun toggleLock(note: maro.notes.data.Note) {
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             val host = activity
             if (!note.locked) {
                 repo.setLocked(note.id, true)
@@ -268,56 +281,73 @@ fun MaroApp(
                         )
                     }
                 }
+                if (swipeEnabled) {
+                    Box(
+                        Modifier
+                            .align(if (layoutDirection == LayoutDirection.Rtl) Alignment.CenterEnd else Alignment.CenterStart)
+                            .width(24.dp)
+                            .fillMaxHeight()
+                            .zIndex(1f)
+                            .pointerInput(swipeEnabled, layoutDirection, screenWidthPx) {
+                                detectHorizontalDragGestures(
+                                    onDragStart = { },
+                                    onHorizontalDrag = { change, delta ->
+                                        change.consume()
+                                        val dx = if (layoutDirection == LayoutDirection.Rtl) -delta else delta
+                                        dragX = (dragX + dx).coerceIn(0f, screenWidthPx)
+                                    },
+                                    onDragEnd = {
+                                        val complete = dragX > screenWidthPx * 0.33f
+                                        scopeDrag.launch {
+                                            animate(
+                                                initialValue = dragX,
+                                                targetValue = if (complete) screenWidthPx else 0f,
+                                                animationSpec = if (complete) tween(220) else spring(stiffness = Spring.StiffnessMediumLow),
+                                            ) { value, _ -> dragX = value }
+                                            if (complete) {
+                                                dragX = 0f
+                                                pop()
+                                            }
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        scopeDrag.launch {
+                                            animate(
+                                                initialValue = dragX,
+                                                targetValue = 0f,
+                                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                            ) { value, _ -> dragX = value }
+                                        }
+                                    },
+                                )
+                            },
+                    )
+                }
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .graphicsLayer { translationX = if (layoutDirection == LayoutDirection.Rtl) -dragX else dragX }
-                        .pointerInput(swipeEnabled, screenWidthPx) {
-                            if (!swipeEnabled) return@pointerInput
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                val startX = down.position.x
-                                val atEdge = if (layoutDirection == LayoutDirection.Rtl) {
-                                    startX > size.width - edgePx
-                                } else {
-                                    startX < edgePx
-                                }
-                                if (!atEdge) return@awaitEachGesture
-                                var active = false
-                                var travelled = 0f
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (change.changedToUpIgnoreConsumed()) break
-                                    val dx = change.positionChange().x
-                                    travelled += if (layoutDirection == LayoutDirection.Rtl) -dx else dx
-                                    if (!active && travelled > viewConfiguration.touchSlop) active = true
-                                    if (active) {
-                                        change.consume()
-                                        dragX = (dragX + if (layoutDirection == LayoutDirection.Rtl) -dx else dx)
-                                            .coerceIn(0f, screenWidthPx)
-                                    }
-                                }
-                                if (active) {
-                                    val complete = dragX > screenWidthPx * 0.33f
-                                    scopeDrag.launch {
-                                        animate(
-                                            initialValue = dragX,
-                                            targetValue = if (complete) screenWidthPx else 0f,
-                                            animationSpec = if (complete) tween(200) else spring(stiffness = Spring.StiffnessMediumLow),
-                                        ) { value, _ -> dragX = value }
-                                        if (complete) {
-                                            dragX = 0f
-                                            pop()
-                                        }
-                                    }
-                                }
-                            }
-                        },
+                        .graphicsLayer { translationX = if (layoutDirection == LayoutDirection.Rtl) -dragX else dragX },
                 ) {
                 AnimatedContent(
                     targetState = stack.last(),
                     transitionSpec = {
+                        val openingNote = targetState is Route.Editor && initialState is Route.NotesList
+                        val closingNote = initialState is Route.Editor && targetState is Route.NotesList
+                        if (openingNote || closingNote) {
+                            val entering = openingNote
+                            (fadeIn(animationSpec = tween(200)) +
+                                scaleIn(
+                                    initialScale = if (entering) 0.92f else 1.03f,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.9f),
+                                ))
+                                .togetherWith(
+                                    fadeOut(animationSpec = tween(140)) +
+                                        scaleOut(
+                                            targetScale = if (entering) 1.03f else 0.96f,
+                                            animationSpec = tween(200),
+                                        ),
+                                )
+                        } else {
                         val forward = depth(targetState) >= depth(initialState)
                         if (forward) {
                             (slideInHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 1f)) { full -> full } +
@@ -333,6 +363,7 @@ fun MaroApp(
                                     slideOutHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 1f)) { full -> full } +
                                         fadeOut(animationSpec = tween(200)),
                                 )
+                        }
                         }
                     },
                     label = "navigation",
@@ -399,6 +430,13 @@ fun MaroApp(
                                     backLabel = folderName,
                                     onBack = { pop() },
                                     onShare = { text -> shareNote(text) },
+                                    onNewNote = {
+                                        val target = note?.folderId
+                                        if (target != null) {
+                                            val fresh = repo.createNote(target)
+                                            stack = stack.dropLast(1) + Route.Editor(fresh.id)
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -409,8 +447,18 @@ fun MaroApp(
                         Route.Settings -> SettingsRoute(
                             versionName = BuildConfig.VERSION_NAME,
                             onBack = { pop() },
+                            onDiagnostics = { push(Route.Diagnostics) },
                         )
                         Route.Trash -> TrashRoute(onBack = { pop() })
+                        Route.Diagnostics -> DiagnosticsScreen(
+                            info = CrashLog.deviceInfo(),
+                            crashText = crashText,
+                            onClear = {
+                                CrashLog.clear(appContext)
+                                crashText = CrashLog.read(appContext)
+                            },
+                            onBack = { pop() },
+                        )
                     }
                 }
                 }

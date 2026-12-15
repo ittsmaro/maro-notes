@@ -44,6 +44,9 @@ class Strings(val lang: Lang) {
     val noResults: String get() = if (ar) "لا نتائج" else "No Results"
     val searchAll: String get() = if (ar) "بحث في كل النوتات" else "Search all notes"
     val tags: String get() = if (ar) "الوسوم" else "Tags"
+    val exportPdf: String get() = if (ar) "تصدير PDF" else "Export PDF"
+    val exportDocx: String get() = if (ar) "تصدير DOCX" else "Export DOCX"
+    val exportFailed: String get() = if (ar) "التصدير فشل" else "Export failed"
     val security: String get() = if (ar) "الخصوصية" else "Privacy"
     val appLock: String get() = if (ar) "قفل التطبيق" else "Lock App"
     val appLockHint: String get() = if (ar) "يفتح التطبيق ببصمتك أو بوشك أو برقم سر الجهاز" else "Open the app with your fingerprint, face unlock or screen lock"
@@ -97,6 +100,14 @@ class Strings(val lang: Lang) {
     val restore: String get() = if (ar) "استعادة" else "Restore"
     val emptyTrash: String get() = if (ar) "المحذوفة فارغة" else "Nothing deleted"
     val more: String get() = if (ar) "المزيد" else "More"
+    val redo: String get() = if (ar) "إعادة" else "Redo"
+    val share: String get() = if (ar) "مشاركة" else "Share"
+    val checklist: String get() = if (ar) "قائمة مهام" else "Checklist"
+    val attach: String get() = if (ar) "إرفاق ملف" else "Attach File"
+    val diagnostics: String get() = if (ar) "التشخيص" else "Diagnostics"
+    val lastCrash: String get() = if (ar) "آخر مشكلة" else "Last problem"
+    val noCrash: String get() = if (ar) "مفيش مشاكل مسجّلة" else "No problems recorded"
+    val deviceInfo: String get() = if (ar) "معلومات الجهاز" else "Device"
 
     fun styleName(style: ParagraphStyle): String = when (style) {
         ParagraphStyle.TITLE -> styleTitle

@@ -36,6 +36,7 @@ import maro.notes.data.ThemeMode
 import maro.notes.ui.LocalStrings
 import maro.notes.ui.theme.MaroText
 import maro.notes.ui.components.Icons
+import maro.notes.ui.components.mirrorForRtl
 import maro.notes.ui.components.InsetGroup
 import maro.notes.ui.components.LargeTitle
 import maro.notes.ui.components.RowDivider
@@ -58,6 +59,7 @@ fun SettingsScreen(
     onLanguage: (String) -> Unit = {},
     onBack: () -> Unit,
     versionName: String,
+    onDiagnostics: () -> Unit = {},
 ) {
     val strings = LocalStrings.current
     val colors = LocalMaroColors.current
@@ -129,6 +131,20 @@ fun SettingsScreen(
                             }
                             Spacer(Modifier.width(12.dp))
                             Switch(checked = appLock, onCheckedChange = onAppLock)
+                        }
+                    }
+                }
+                item {
+                    SectionHeader(strings.diagnostics)
+                    InsetGroup {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pressable(onClick = onDiagnostics)
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        ) {
+                            Text(strings.diagnostics, style = MaroText.rowTitle, color = colors.label, modifier = Modifier.weight(1f))
+                            Icon(Icons.ChevronLeft, contentDescription = null, tint = colors.tertiaryLabel, modifier = Modifier.size(16.dp).mirrorForRtl())
                         }
                     }
                 }

@@ -12,7 +12,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
  * @param onBack pops back to the folders screen
  */
 @Composable
-fun SettingsRoute(versionName: String, onBack: () -> Unit) {
+fun SettingsRoute(versionName: String, onBack: () -> Unit, onDiagnostics: () -> Unit = {}) {
     val viewModel: SettingsViewModel = viewModel()
     val themeMode by viewModel.themeMode.collectAsState()
     val accentId by viewModel.accent.collectAsState()
@@ -29,5 +29,6 @@ fun SettingsRoute(versionName: String, onBack: () -> Unit) {
         onLanguage = { viewModel.onEvent(SettingsUiEvent.SetLanguage(it)) },
         onBack = onBack,
         versionName = versionName,
+        onDiagnostics = onDiagnostics,
     )
 }

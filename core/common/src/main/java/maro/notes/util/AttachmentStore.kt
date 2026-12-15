@@ -12,6 +12,13 @@ object AttachmentStore {
     private fun dir(context: Context): File = File(context.filesDir, "attachments").apply { mkdirs() }
 
     /** Display name and byte size the picker reports, with a safe fallback. */
+    /** MIME type reported by the provider, or "" when it cannot be read. */
+    fun mimeOf(context: Context, uri: Uri): String = try {
+        context.contentResolver.getType(uri).orEmpty()
+    } catch (_: Throwable) {
+        ""
+    }
+
     fun describe(context: Context, uri: Uri): Pair<String, Long> {
         var name = uri.lastPathSegment?.substringAfterLast('/') ?: "Attachment"
         var size = 0L

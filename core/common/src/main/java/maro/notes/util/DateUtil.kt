@@ -29,6 +29,19 @@ private fun daysBetween(from: Calendar, to: Calendar): Long {
     return (b.timeInMillis - a.timeInMillis) / (24 * 60 * 60 * 1000)
 }
 
+/** Short stamp for a list row: the time for today, a date for anything older. */
+fun formatRowDate(time: Long, arabic: Boolean = false): String {
+    val locale = if (arabic) Locale("ar") else Locale.getDefault()
+    val now = Calendar.getInstance()
+    val then = Calendar.getInstance().apply { timeInMillis = time }
+    val days = daysBetween(then, now)
+    return when {
+        days <= 0L -> SimpleDateFormat("HH:mm", locale).format(Date(time)).let { if (arabic) "\u200E$it" else it }
+        then.get(Calendar.YEAR) == now.get(Calendar.YEAR) -> SimpleDateFormat("d MMM", locale).format(Date(time))
+        else -> SimpleDateFormat("d MMM yyyy", locale).format(Date(time))
+    }
+}
+
 fun formatEditorDate(time: Long, arabic: Boolean = false): String {
     val cal = Calendar.getInstance().apply { timeInMillis = time }
     val locale = if (arabic) Locale("ar") else Locale.getDefault()

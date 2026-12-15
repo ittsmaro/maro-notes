@@ -2,4 +2,5 @@
 <paths>
     <files-path name="attachments" path="attachments/" />
     <files-path name="images" path="images/" />
+    <files-path name="exports" path="exports/" />
 </paths>

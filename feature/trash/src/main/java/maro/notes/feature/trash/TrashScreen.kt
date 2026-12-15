@@ -69,9 +69,9 @@ fun TrashScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(note.title.ifBlank { "New Note" }, style = MaroText.rowTitle, color = colors.label, maxLines = 1)
+                                Text(note.title.ifBlank { "New Note" }, style = MaroText.rowTitle.copy(fontFamily = MaroText.forText(note.title)), color = colors.label, maxLines = 1)
                                 Spacer(Modifier.height(2.dp))
-                                Text(note.preview.ifBlank { " " }, style = MaroText.rowSubtitle, color = colors.secondaryLabel, maxLines = 1)
+                                Text(note.preview.ifBlank { " " }, style = MaroText.rowSubtitle.copy(fontFamily = MaroText.forText(note.preview)), color = colors.secondaryLabel, maxLines = 1)
                             }
                             Box(
                                 modifier = Modifier

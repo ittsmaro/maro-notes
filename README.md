@@ -40,3 +40,9 @@ The release build is signed with a local keystore. Set `MARO_KEYSTORE`, `MARO_ST
 ## Screenshots
 
 See `docs/screenshots/`.
+
+## Licenses
+
+All text is set in **IBM Plex**: Plex Sans for Latin and Plex Sans Arabic for Arabic, both
+licensed under the SIL Open Font License 1.1. The license texts are in
+`licenses/`.

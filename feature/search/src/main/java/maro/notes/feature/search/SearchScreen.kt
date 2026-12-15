@@ -203,7 +203,7 @@ private fun ResultRow(note: Note, needle: String, onClick: () -> Unit) {
     ) {
         Text(
             text = highlight(title, needle, colors.accent.copy(alpha = 0.38f)),
-            style = MaroText.rowTitle,
+            style = MaroText.rowTitle.copy(fontFamily = MaroText.forText(title)),
             color = colors.label,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -212,7 +212,7 @@ private fun ResultRow(note: Note, needle: String, onClick: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             Text(
                 text = highlight(snippet, needle, colors.accent.copy(alpha = 0.38f)),
-                style = MaroText.rowSubtitle,
+                style = MaroText.rowSubtitle.copy(fontFamily = MaroText.forText(snippet)),
                 color = colors.secondaryLabel,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

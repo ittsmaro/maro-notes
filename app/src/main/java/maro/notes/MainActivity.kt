@@ -17,30 +17,48 @@ data class LaunchRequest(val noteId: String?, val sharedText: String?)
 class MainActivity : FragmentActivity() {
 
     private var request by mutableStateOf<LaunchRequest?>(null)
+    private var crash by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // After super.onCreate: the window and its decor exist by now, which is
+        // what edge-to-edge needs on older ROMs.
+        enableEdgeToEdge()
+        crash = intent?.getStringExtra(EXTRA_CRASH_STACK)
         request = read(intent)
         setContent {
-            MaroApp(
-                startNoteId = request?.noteId,
-                sharedText = request?.sharedText,
-                onConsumeIntent = { request = null },
-            )
+            val shownCrash = crash
+            if (shownCrash != null) {
+                CrashScreen(
+                    stack = shownCrash,
+                    info = CrashLog.deviceInfo(),
+                    onRestart = {
+                        CrashLog.clear(this)
+                        crash = null
+                        recreate()
+                    },
+                )
+            } else {
+                MaroApp(
+                    startNoteId = request?.noteId,
+                    sharedText = request?.sharedText,
+                    onConsumeIntent = { request = null },
+                )
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        crash = intent.getStringExtra(EXTRA_CRASH_STACK)
         request = read(intent)
     }
 
     override fun onPause() {
         super.onPause()
-        Graph.repo.flush()
-        MaroWidgetProvider.refresh(this)
+        runCatching { Graph.repo.flush() }
+        runCatching { MaroWidgetProvider.refresh(this) }
     }
 
     private fun read(intent: Intent?): LaunchRequest? {
@@ -54,5 +72,6 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_NOTE_ID = "maro.notes.extra.NOTE_ID"
+        const val EXTRA_CRASH_STACK = "maro.notes.extra.CRASH_STACK"
     }
 }

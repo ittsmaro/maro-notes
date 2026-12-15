@@ -43,9 +43,13 @@ import maro.notes.ui.theme.LocalMaroColors
 import maro.notes.ui.theme.squircle
 
 @Composable
-fun Modifier.pressable(onClick: () -> Unit, enabled: Boolean = true): Modifier {
+fun Modifier.pressable(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
+): Modifier {
     val colors = LocalMaroColors.current
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = interactionSource ?: remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val alpha by animateFloatAsState(
         targetValue = if (pressed) 0.10f else 0f,
@@ -157,8 +161,10 @@ fun InsetGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = Dimens.screenPadding)
-            .clip(squircle(Dimens.corner))
-            .background(colors.card),
+            .shadow(if (colors.isDark) 0.dp else 4.dp, RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(26.dp))
+            .background(colors.card)
+            .padding(vertical = 2.dp),
         content = content,
     )
 }
@@ -178,10 +184,10 @@ fun RowDivider(startIndent: Int = 0, endIndent: Int = 0) {
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(),
-        style = MaroText.sectionHeader,
-        color = LocalMaroColors.current.secondaryLabel,
-        modifier = modifier.padding(start = Dimens.screenPadding + 4.dp, top = 18.dp, bottom = 6.dp),
+        text = text,
+        style = MaroText.sectionTitle,
+        color = LocalMaroColors.current.label,
+        modifier = modifier.padding(start = Dimens.screenPadding, top = 18.dp, bottom = 8.dp),
     )
 }
 

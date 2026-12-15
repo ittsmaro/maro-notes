@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -50,6 +51,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import maro.notes.data.ChecklistItem
 import maro.notes.util.AttachmentStore
+import maro.notes.util.ExportLine
+import maro.notes.util.Exporter
 import maro.notes.util.ImageStore
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -99,19 +102,32 @@ import maro.notes.ui.LocalStrings
 import maro.notes.ui.theme.MaroText
 import maro.notes.ui.theme.squircle
 import maro.notes.ui.Strings
+import maro.notes.ui.components.FloatingSheet
+import maro.notes.ui.components.IosPopover
+import maro.notes.ui.components.PopoverItem
+import maro.notes.ui.components.GlassCircle
+import maro.notes.ui.components.GlassGroup
+import maro.notes.ui.components.GroupButton
 import maro.notes.ui.components.Icons
+import maro.notes.ui.components.mirrorForRtl
 import maro.notes.ui.components.RowDivider
 import maro.notes.ui.components.ToolbarIcon
 import maro.notes.ui.components.TopBar
 import maro.notes.ui.components.pressable
-import maro.notes.ui.theme.Inter
+import maro.notes.ui.theme.Latin
 import maro.notes.ui.theme.LocalMaroColors
 import maro.notes.ui.theme.MaroColors
 import maro.notes.util.formatEditorDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit, onShare: (String) -> Unit = {}) {
+fun EditorScreen(
+    noteId: String,
+    backLabel: String,
+    onBack: () -> Unit,
+    onShare: (String) -> Unit = {},
+    onNewNote: () -> Unit = {},
+) {
     val strings = LocalStrings.current
     val colors = LocalMaroColors.current
     val vm: EditorViewModel = viewModel(
@@ -126,6 +142,7 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit, onShare:
     var focusId by remember { mutableStateOf<String?>(null) }
     var activeId by remember { mutableStateOf<String?>(null) }
     var showFormat by remember { mutableStateOf(false) }
+    var showMore by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val scrollState = rememberScrollState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -142,7 +159,7 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit, onShare:
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch(Dispatchers.IO) {
-                val path = ImageStore.import(context, uri)
+                val path = runCatching { ImageStore.import(context, uri) }.getOrNull()
                 if (path != null) {
                     withContext(Dispatchers.Main) { vm.addImage(path, anchorId()) }
                 }
@@ -153,11 +170,76 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit, onShare:
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch(Dispatchers.IO) {
-                val (name, size) = AttachmentStore.describe(context, uri)
-                val mime = context.contentResolver.getType(uri).orEmpty()
-                val path = AttachmentStore.import(context, uri, name)
-                if (path != null) {
-                    withContext(Dispatchers.Main) { vm.addFile(path, name, mime, size, anchorId()) }
+                // Any provider can fail here (revoked permission, dead stream, odd
+                // cursor). Nothing on this path may take the app down.
+                val described = runCatching {
+                    val (name, size) = AttachmentStore.describe(context, uri)
+                    val mime = AttachmentStore.mimeOf(context, uri)
+                    val path = AttachmentStore.import(context, uri, name)
+                    if (path == null) null else Triple(path, name, size) to mime
+                }.getOrNull()
+                if (described != null) {
+                    val (info, mime) = described
+                    withContext(Dispatchers.Main) {
+                        vm.addFile(info.first, info.second, mime, info.third, anchorId())
+                    }
+                }
+            }
+        }
+    }
+
+    fun exportLines(): List<ExportLine> = buildList {
+        blocks.forEach { block ->
+            when (block) {
+                is ParagraphBlock -> add(
+                    ExportLine(
+                        text = block.text,
+                        bold = block.style == ParagraphStyle.TITLE || block.style == ParagraphStyle.HEADING,
+                        size = when (block.style) {
+                            ParagraphStyle.TITLE -> 22f
+                            ParagraphStyle.HEADING -> 16f
+                            ParagraphStyle.SUBHEADING -> 13f
+                            else -> 11f
+                        },
+                        indent = when (block.style) {
+                            ParagraphStyle.BULLET, ParagraphStyle.DASH, ParagraphStyle.NUMBERED, ParagraphStyle.QUOTE -> 14f
+                            else -> 0f
+                        },
+                    ),
+                )
+                is ChecklistBlock -> block.items.forEach { item ->
+                    add(ExportLine((if (item.checked) "\u2611  " else "\u2610  ") + item.text, indent = 8f))
+                }
+                is TableBlock -> block.rows.forEach { row -> add(ExportLine(row.joinToString("  |  "))) }
+                is FileBlock -> add(ExportLine("Attachment: ${block.name}", size = 10f))
+                is ImageBlock -> add(ExportLine("[Image]", size = 10f))
+                is DividerBlock -> add(ExportLine("\u2014\u2014\u2014", size = 10f))
+            }
+        }
+    }
+
+    fun export(pdf: Boolean) {
+        vm.flush()
+        val heading = blocks.filterIsInstance<ParagraphBlock>().firstOrNull()?.text.orEmpty()
+        val lines = exportLines()
+        scope.launch(Dispatchers.IO) {
+            val file = if (pdf) {
+                Exporter.writePdf(context, heading, lines)
+            } else {
+                Exporter.writeDocx(context, heading, lines)
+            }
+            if (file != null) {
+                withContext(Dispatchers.Main) {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.files",
+                        file,
+                    )
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType(if (pdf) "application/pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                        .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    runCatching { context.startActivity(android.content.Intent.createChooser(intent, file.name)) }
                 }
             }
         }
@@ -192,30 +274,61 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit, onShare:
             .imePadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(
-                onBack = { close() },
-                backLabel = backLabel,
-                actions = {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(squircle(12.dp))
-                            .pressable(onClick = { onShare(noteText()) })
-                            .padding(8.dp),
-                        contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlassCircle(
+                    icon = Icons.ChevronLeft,
+                    onClick = { close() },
+                    contentDescription = backLabel,
+                    iconSize = 22.dp,
+                    modifier = Modifier.mirrorForRtl(),
+                )
+                Spacer(Modifier.weight(1f))
+                GlassGroup {
+                    GroupButton(Icons.Undo, onClick = { vm.undo() }, enabled = vm.canUndo, contentDescription = strings.undo)
+                    GroupButton(Icons.Redo, onClick = { vm.redo() }, enabled = vm.canRedo, contentDescription = strings.redo)
+                    GroupButton(Icons.Share, onClick = { onShare(noteText()) }, contentDescription = strings.share)
+                    IosPopover(
+                        expanded = showMore,
+                        onDismiss = { showMore = false },
+                        anchor = { GroupButton(Icons.More, onClick = { showMore = true }, contentDescription = strings.more) },
                     ) {
-                        Icon(Icons.Share, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                        PopoverItem(text = strings.styleTable, onClick = { showMore = false; vm.insertTable(anchorId()) }, icon = Icons.Table)
+                        PopoverItem(
+                            text = strings.styleImage,
+                            onClick = {
+                                showMore = false
+                                activeId = activeId ?: blocks.lastOrNull()?.id
+                                pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                            icon = Icons.Image,
+                        )
+                        PopoverItem(
+                            text = strings.attach,
+                            onClick = {
+                                showMore = false
+                                activeId = activeId ?: blocks.lastOrNull()?.id
+                                pickFile.launch(arrayOf("*/*"))
+                            },
+                            icon = Icons.Paperclip,
+                        )
+                        PopoverItem(text = strings.exportPdf, onClick = { showMore = false; export(pdf = true) })
+                        PopoverItem(text = strings.exportDocx, onClick = { showMore = false; export(pdf = false) })
                     }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .pressable(onClick = { close() })
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        Text(strings.done, style = MaroText.button.copy(fontWeight = FontWeight.SemiBold), color = colors.accent)
-                    }
-                },
-            )
+                }
+                Spacer(Modifier.width(8.dp))
+                GlassCircle(
+                    icon = Icons.Check,
+                    onClick = { close() },
+                    contentDescription = strings.done,
+                    filled = true,
+                    iconSize = 20.dp,
+                )
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -282,55 +395,41 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit, onShare:
                 }
                 Spacer(Modifier.height(160.dp))
             }
-            RowDivider()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.barBackground)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                AaButton(onClick = {
-                    activeId = activeId ?: blocks.lastOrNull()?.id
-                    showFormat = true
-                })
-                ToolbarIcon(Icons.Checklist, label = "Checklist", onClick = { vm.toggleChecklist(anchorId()) })
-                ToolbarIcon(Icons.Table, label = "Table", onClick = { vm.insertTable(anchorId()) })
-                ToolbarIcon(Icons.Image, label = "Image", onClick = {
-                    activeId = activeId ?: blocks.lastOrNull()?.id
-                    pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                })
-                ToolbarIcon(Icons.Paperclip, label = "Attach", onClick = {
-                    activeId = activeId ?: blocks.lastOrNull()?.id
-                    pickFile.launch(arrayOf("*/*"))
-                })
-                Spacer(Modifier.weight(1f))
-                ToolbarIcon(Icons.Undo, label = "Undo", onClick = { vm.undo() }, enabled = vm.canUndo)
-                ToolbarIcon(Icons.Redo, label = "Redo", onClick = { vm.redo() }, enabled = vm.canRedo)
+                GlassGroup {
+                    GroupButton(Icons.Checklist, onClick = { vm.toggleChecklist(anchorId()) }, contentDescription = strings.checklist)
+                    GroupButton(Icons.Paperclip, onClick = {
+                        activeId = activeId ?: blocks.lastOrNull()?.id
+                        pickFile.launch(arrayOf("*/*"))
+                    })
+                    GroupButton(label = "Aa", onClick = {
+                        activeId = activeId ?: blocks.lastOrNull()?.id
+                        showFormat = true
+                    })
+                }
+                GlassCircle(
+                    icon = Icons.Compose,
+                    onClick = onNewNote,
+                    iconSize = 21.dp,
+                )
             }
         }
     }
 
     if (showFormat) {
-        ModalBottomSheet(
-            onDismissRequest = { showFormat = false },
-            sheetState = sheetState,
-            containerColor = colors.card,
-        ) {
-            Column(Modifier.padding(bottom = 24.dp)) {
-                Text(
-                    strings.format,
-                    style = MaroText.rowTitle,
-                    color = colors.secondaryLabel,
-                    modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
-                )
-                ParagraphStyle.entries.forEach { style ->
-                    StyleRow(style = style, strings = strings, onClick = {
-                        val target = activeId
-                        if (target != null) vm.setStyle(target, style)
-                        showFormat = false
-                    })
-                }
+        FloatingSheet(title = strings.format, onDismiss = { showFormat = false }) {
+            ParagraphStyle.entries.forEach { style ->
+                StyleRow(style = style, strings = strings, onClick = {
+                    val target = activeId
+                    if (target != null) vm.setStyle(target, style)
+                    showFormat = false
+                })
             }
         }
     }
@@ -503,8 +602,9 @@ private fun FileField(block: FileBlock) {
     val context = LocalContext.current
     val size = remember(block.size) { AttachmentStore.humanSize(block.size) }
     fun open() {
+        if (block.path.isBlank()) return
         val file = java.io.File(block.path)
-        if (!file.exists()) return
+        if (!file.exists() || !file.canRead()) return
         try {
             val uri = androidx.core.content.FileProvider.getUriForFile(
                 context,
@@ -590,7 +690,7 @@ private fun AaButton(onClick: () -> Unit) {
     ) {
         Text(
             text = "Aa",
-            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 18.sp),
+            style = TextStyle(fontFamily = Latin, fontWeight = FontWeight.Medium, fontSize = 18.sp),
             color = colors.accent,
         )
     }
@@ -615,15 +715,15 @@ private fun StyleRow(style: ParagraphStyle, strings: Strings, onClick: () -> Uni
 }
 
 private fun stylePreview(style: ParagraphStyle): TextStyle = when (style) {
-    ParagraphStyle.TITLE -> TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-    ParagraphStyle.HEADING -> TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
-    ParagraphStyle.SUBHEADING -> TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-    ParagraphStyle.BODY -> TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 17.sp)
+    ParagraphStyle.TITLE -> TextStyle(fontFamily = MaroText.family, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+    ParagraphStyle.HEADING -> TextStyle(fontFamily = MaroText.family, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
+    ParagraphStyle.SUBHEADING -> TextStyle(fontFamily = MaroText.family, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+    ParagraphStyle.BODY -> TextStyle(fontFamily = MaroText.family, fontWeight = FontWeight.Normal, fontSize = 17.sp)
     ParagraphStyle.MONO -> TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp)
-    ParagraphStyle.BULLET -> TextStyle(fontFamily = Inter, fontSize = 17.sp)
-    ParagraphStyle.DASH -> TextStyle(fontFamily = Inter, fontSize = 17.sp)
-    ParagraphStyle.NUMBERED -> TextStyle(fontFamily = Inter, fontSize = 17.sp)
-    ParagraphStyle.QUOTE -> TextStyle(fontFamily = Inter, fontSize = 17.sp)
+    ParagraphStyle.BULLET -> TextStyle(fontFamily = MaroText.family, fontSize = 17.sp)
+    ParagraphStyle.DASH -> TextStyle(fontFamily = MaroText.family, fontSize = 17.sp)
+    ParagraphStyle.NUMBERED -> TextStyle(fontFamily = MaroText.family, fontSize = 17.sp)
+    ParagraphStyle.QUOTE -> TextStyle(fontFamily = MaroText.family, fontSize = 17.sp)
 }
 
 @Composable
@@ -643,7 +743,7 @@ private fun ParagraphField(
     onBackspaceEmpty: () -> Unit,
     onFocused: () -> Unit,
 ) {
-    val style = blockStyle(block.style).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+    val style = blockStyle(block.style, block.text).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
     val placeholder = when {
         block.style == ParagraphStyle.TITLE -> strings.noteTitleHint
         block.style == ParagraphStyle.BODY && index == 1 -> strings.noteBodyHint
@@ -704,14 +804,14 @@ private fun blockSpacing(style: ParagraphStyle) = when (style) {
     else -> 3.dp
 }
 
-private fun blockStyle(style: ParagraphStyle): TextStyle = when (style) {
-    ParagraphStyle.TITLE -> TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp)
-    ParagraphStyle.HEADING -> TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 27.sp)
-    ParagraphStyle.SUBHEADING -> TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 23.sp)
-    ParagraphStyle.BODY -> TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 17.sp, lineHeight = 24.sp)
+private fun blockStyle(style: ParagraphStyle, text: String = ""): TextStyle = when (style) {
+    ParagraphStyle.TITLE -> TextStyle(fontFamily = MaroText.forText(text), fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp)
+    ParagraphStyle.HEADING -> TextStyle(fontFamily = MaroText.forText(text), fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 27.sp)
+    ParagraphStyle.SUBHEADING -> TextStyle(fontFamily = MaroText.forText(text), fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 23.sp)
+    ParagraphStyle.BODY -> TextStyle(fontFamily = MaroText.forText(text), fontWeight = FontWeight.Normal, fontSize = 17.sp, lineHeight = 24.sp)
     ParagraphStyle.MONO -> TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, lineHeight = 21.sp)
-    ParagraphStyle.BULLET -> TextStyle(fontFamily = Inter, fontSize = 17.sp, lineHeight = 24.sp)
-    ParagraphStyle.DASH -> TextStyle(fontFamily = Inter, fontSize = 17.sp, lineHeight = 24.sp)
-    ParagraphStyle.NUMBERED -> TextStyle(fontFamily = Inter, fontSize = 17.sp, lineHeight = 24.sp)
-    ParagraphStyle.QUOTE -> TextStyle(fontFamily = Inter, fontSize = 17.sp, lineHeight = 24.sp)
+    ParagraphStyle.BULLET -> TextStyle(fontFamily = MaroText.forText(text), fontSize = 17.sp, lineHeight = 24.sp)
+    ParagraphStyle.DASH -> TextStyle(fontFamily = MaroText.forText(text), fontSize = 17.sp, lineHeight = 24.sp)
+    ParagraphStyle.NUMBERED -> TextStyle(fontFamily = MaroText.forText(text), fontSize = 17.sp, lineHeight = 24.sp)
+    ParagraphStyle.QUOTE -> TextStyle(fontFamily = MaroText.forText(text), fontSize = 17.sp, lineHeight = 24.sp)
 }
