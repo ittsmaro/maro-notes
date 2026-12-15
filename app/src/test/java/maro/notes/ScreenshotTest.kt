@@ -55,6 +55,13 @@ class ScreenshotTest {
         }
     }
 
+    private fun saveBitmap(name: String, bitmap: Bitmap) {
+        val dir = File("screenshots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+    }
+
     private fun applySystemInsets() {
         val view = rule.activity.window.decorView
         val insets = androidx.core.view.WindowInsetsCompat.Builder()
@@ -374,5 +381,39 @@ class ScreenshotTest {
             )
         }
         capture("18_locked_note_light")
+    }
+
+    @Test
+    fun widgetLight() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val host = android.widget.FrameLayout(context)
+        val views = android.widget.RemoteViews(context.packageName, R.layout.widget_maro)
+        val view = views.apply(context, host)
+        val list = view.findViewById<android.widget.LinearLayout>(R.id.widget_list)
+        list.removeAllViews()
+        val inflater = android.view.LayoutInflater.from(context)
+        listOf(
+            "Term plan" to "Today",
+            "Shopping" to "Yesterday",
+            "Ideas" to "12 December",
+            "Monday sync" to "12 December",
+        ).forEach { (title, meta) ->
+            val row = inflater.inflate(R.layout.widget_row, list, false)
+            row.findViewById<android.widget.TextView>(R.id.row_title).text = title
+            row.findViewById<android.widget.TextView>(R.id.row_meta).text = meta
+            list.addView(row)
+        }
+        val width = 980
+        view.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(700, android.view.View.MeasureSpec.AT_MOST),
+        )
+        view.layout(0, 0, width, view.measuredHeight)
+        val height = view.measuredHeight.coerceAtLeast(240)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(0xFFD8D8DE.toInt())
+        view.draw(canvas)
+        saveBitmap("19_widget_light", bitmap)
     }
 }

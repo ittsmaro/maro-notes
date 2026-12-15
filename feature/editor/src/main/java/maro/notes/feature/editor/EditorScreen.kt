@@ -97,6 +97,7 @@ import maro.notes.data.TableBlock
 import maro.notes.data.newId
 import maro.notes.ui.LocalStrings
 import maro.notes.ui.theme.MaroText
+import maro.notes.ui.theme.squircle
 import maro.notes.ui.Strings
 import maro.notes.ui.components.Icons
 import maro.notes.ui.components.RowDivider
@@ -110,7 +111,7 @@ import maro.notes.util.formatEditorDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
+fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit, onShare: (String) -> Unit = {}) {
     val strings = LocalStrings.current
     val colors = LocalMaroColors.current
     val vm: EditorViewModel = viewModel(
@@ -162,6 +163,21 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
         }
     }
 
+    fun noteText(): String = buildString {
+        blocks.forEach { block ->
+            when (block) {
+                is ParagraphBlock -> appendLine(block.text)
+                is ChecklistBlock -> block.items.forEach { item ->
+                    appendLine((if (item.checked) "[x] " else "[ ] ") + item.text)
+                }
+                is TableBlock -> block.rows.forEach { row -> appendLine(row.joinToString(" | ")) }
+                is FileBlock -> appendLine(block.name)
+                is ImageBlock -> Unit
+                is DividerBlock -> appendLine("---")
+            }
+        }
+    }.trim()
+
     fun close() {
         vm.flush()
         keyboard?.hide()
@@ -180,6 +196,16 @@ fun EditorScreen(noteId: String, backLabel: String, onBack: () -> Unit) {
                 onBack = { close() },
                 backLabel = backLabel,
                 actions = {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(squircle(12.dp))
+                            .pressable(onClick = { onShare(noteText()) })
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Share, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                    }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))

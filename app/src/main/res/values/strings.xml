@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Maro Notes</string>
+    <string name="widget_title">Maro Notes</string>
+    <string name="widget_empty">No notes yet. Open the app to write one.</string>
 </resources>

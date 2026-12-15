@@ -1,6 +1,7 @@
 package maro.notes
 
 import android.app.Activity
+import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -48,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
 import maro.notes.data.Graph
+import maro.notes.data.ParagraphBlock
+import maro.notes.data.ParagraphStyle
 import maro.notes.data.SmartQuery
 import maro.notes.data.ThemeMode
 import maro.notes.ui.Lang
@@ -103,7 +107,11 @@ private fun depth(route: Route): Int = when (route) {
 }
 
 @Composable
-fun MaroApp() {
+fun MaroApp(
+    startNoteId: String? = null,
+    sharedText: String? = null,
+    onConsumeIntent: () -> Unit = {},
+) {
     val settings = Graph.settings
     val repo = Graph.repo
     val themeMode by settings.themeMode.collectAsState()
@@ -124,7 +132,8 @@ fun MaroApp() {
         val appLockEnabled by settings.appLock.collectAsState()
         var appUnlocked by remember { mutableStateOf(!settings.appLock.value) }
         var unlockedNotes by remember { mutableStateOf(emptySet<String>()) }
-        val activity = LocalContext.current as? FragmentActivity
+        val context = LocalContext.current
+        val activity = context as? FragmentActivity
         val canAuthenticate = remember { activity?.let { Biometric.canAuthenticate(it) } == true }
         val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -141,6 +150,15 @@ fun MaroApp() {
             if (host != null && canAuthenticate) {
                 Biometric.prompt(host, strings.appLocked, strings.appLockHint, onSuccess = { appUnlocked = true }, onFailure = {})
             }
+        }
+
+        fun shareNote(text: String) {
+            val body = text.trim().ifEmpty { return }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, body)
+            }
+            context.startActivity(Intent.createChooser(send, null))
         }
 
         fun toggleLock(note: maro.notes.data.Note) {
@@ -171,6 +189,25 @@ fun MaroApp() {
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !dark
             controller.isAppearanceLightNavigationBars = !dark
+        }
+
+        LaunchedEffect(startNoteId, sharedText) {
+            val shared = sharedText
+            val target = startNoteId
+            if (shared != null) {
+                val folderId = data.folders.firstOrNull()?.id ?: repo.createFolder("Notes").id
+                val note = repo.createNote(folderId).copy(
+                    blocks = listOf(ParagraphBlock(style = ParagraphStyle.BODY, text = shared)),
+                )
+                repo.saveNote(note)
+                stack = listOf(Route.Folders, Route.NotesList(folderId), Route.Editor(note.id))
+            } else if (target != null) {
+                val note = data.notes.firstOrNull { it.id == target }
+                if (note != null) {
+                    stack = listOf(Route.Folders, Route.NotesList(note.folderId), Route.Editor(note.id))
+                }
+            }
+            if (shared != null || target != null) onConsumeIntent()
         }
 
         fun push(route: Route) { stack = stack + route }
@@ -350,6 +387,7 @@ fun MaroApp() {
                                     noteId = route.noteId,
                                     backLabel = folderName,
                                     onBack = { pop() },
+                                    onShare = { text -> shareNote(text) },
                                 )
                             }
                         }
